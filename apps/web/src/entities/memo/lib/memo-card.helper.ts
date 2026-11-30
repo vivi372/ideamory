@@ -98,6 +98,7 @@ export function isInternalGuideUrl(rawUrl: string): boolean {
       host === "localhost" ||
       host === "127.0.0.1" ||
       host === "ideamory.app" ||
+      host === "ideamory.vercel.app" ||
       (Boolean(currentHost) && host === currentHost)
     );
   } catch {
