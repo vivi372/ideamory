@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import axios from "axios";
 import { useFeedbackStore } from "@/shared/lib/feedback/use-feedback";
+import { waitForAuthBootstrap } from "@/shared/api";
 import { useAiModeStore } from "@/shared/model/ai-mode-store";
 import { aiSearchApi } from "../api/ai-search.api";
 
@@ -47,6 +48,10 @@ export function useAiSearch() {
       const controller = new AbortController();
       abortControllerRef.current = controller;
       try {
+        await waitForAuthBootstrap();
+        if (controller.signal.aborted) {
+          throw new DOMException("Aborted", "AbortError");
+        }
         return await aiSearchApi({ query }, controller.signal);
       } finally {
         if (abortControllerRef.current === controller) {

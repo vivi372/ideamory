@@ -137,6 +137,17 @@ html, body { background: var(--bg); color: var(--text); }
 .knowledge-graph-view { position: relative; width: 100%; height: 100%; background: radial-gradient(circle at 50% 45%, rgba(229, 169, 92, 0.06), rgba(16, 15, 14, 0.98) 72%); overflow: hidden; }
 .knowledge-graph-canvas-wrap { position: relative; width: 100%; height: 100%; }
 .knowledge-graph-empty { width: 100%; height: 100%; display: grid; place-items: center; padding: 32px 20px; color: var(--text-muted); font-size: 13px; text-align: center; line-height: 1.6; }
+.knowledge-graph-loading-stage { position: relative; width: 100%; height: 100%; display: grid; place-items: center; padding: 72px 20px 110px; }
+.knowledge-graph-loading-bg { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(6px); opacity: 0.75; pointer-events: none; animation: graphConstellationPulse 2.4s ease-in-out infinite; }
+.knowledge-graph-loading-edges line { stroke: rgba(229, 169, 92, 0.42); stroke-width: 1.6; stroke-dasharray: 4 4; }
+.knowledge-graph-loading-card { position: relative; z-index: 2; width: min(280px, 100%); padding: 22px 20px 18px; border: 1px solid var(--border-accent); border-radius: 20px; background: rgba(22, 20, 18, 0.78); backdrop-filter: blur(14px); box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.knowledge-graph-loading-icon { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border-accent); background: var(--accent-soft); color: var(--accent-bright); display: grid; place-items: center; margin-bottom: 12px; animation: graphConstellationPulse 1.8s ease-in-out infinite; }
+.knowledge-graph-loading-title { margin: 0; color: var(--text); font-size: 14px; font-weight: 700; }
+.knowledge-graph-loading-sub { margin: 6px 0 14px; color: var(--text-muted); font-size: 12px; line-height: 1.45; }
+.knowledge-graph-loading-bar { width: 100%; height: 3px; border-radius: 999px; background: rgba(235, 225, 212, 0.08); overflow: hidden; }
+.knowledge-graph-loading-bar span { display: block; width: 45%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, transparent, var(--accent), var(--accent-bright), transparent); animation: graphLoadingSweep 1.3s ease-in-out infinite; }
+@keyframes graphConstellationPulse { 0%, 100% { opacity: 0.58; transform: scale(0.985); } 50% { opacity: 0.92; transform: scale(1.015); } }
+@keyframes graphLoadingSweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(240%); } }
 .knowledge-graph-sync-badge { position: absolute; right: 16px; top: 124px; z-index: 6; padding: 4px 10px; border: 1px solid var(--border-accent); border-radius: 999px; background: rgba(25, 22, 20, 0.88); color: var(--accent-bright); font-size: 11px; pointer-events: none; }
 
 .graph-threshold-pill { flex: 1; min-width: 0; max-width: 260px; height: 42px; display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: rgba(25, 22, 20, 0.76); backdrop-filter: blur(12px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
