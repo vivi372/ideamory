@@ -1,10 +1,14 @@
 package com.ideamory.app;
 
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.Window;
@@ -205,9 +209,30 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void triggerTick() {
             runOnUiThread(() -> {
+                try {
+                    Vibrator vibrator = null;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        VibratorManager vm = (VibratorManager) getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                        if (vm != null) {
+                            vibrator = vm.getDefaultVibrator();
+                        }
+                    } else {
+                        vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                    }
+                    if (vibrator != null && vibrator.hasVibrator()) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            vibrator.vibrate(VibrationEffect.createOneShot(20, VibrationEffect.DEFAULT_AMPLITUDE));
+                        } else {
+                            vibrator.vibrate(20);
+                        }
+                        return;
+                    }
+                } catch (Exception ignored) {
+                    // Fallback to View haptic below
+                }
                 if (getBridge() != null && getBridge().getWebView() != null) {
                     getBridge().getWebView().performHapticFeedback(
-                        HapticFeedbackConstants.CLOCK_TICK,
+                        HapticFeedbackConstants.KEYBOARD_TAP,
                         HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
                     );
                 }
