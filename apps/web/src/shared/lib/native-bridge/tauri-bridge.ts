@@ -17,7 +17,7 @@ import {
 } from "@tauri-apps/plugin-global-shortcut";
 import { openUrl as openExternalBrowserUrl } from "@tauri-apps/plugin-opener";
 
-export const DEFAULT_DESKTOP_SHORTCUT = "CommandOrControl+Shift+I";
+export const DEFAULT_DESKTOP_SHORTCUT = "Alt+Shift+I";
 export const TAURI_FOCUS_OMNIBAR_EVENT = "ideamory:focus-omnibar";
 export const TAURI_CLIPBOARD_URL_EVENT = "ideamory:desktop-clipboard-url";
 export const TAURI_DESKTOP_PREFS_EVENT = "ideamory:desktop-prefs-changed";

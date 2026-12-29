@@ -123,7 +123,7 @@ export function DesktopAppSettingsSection({
   const handleApplyShortcut = async () => {
     const candidate = shortcutInput.trim();
     if (!candidate) {
-      showToast("단축키 조합을 입력해 주세요. (예: CommandOrControl+Shift+I)");
+      showToast("단축키 조합을 입력해 주세요. (예: Alt+Shift+I)");
       return;
     }
     if (candidate === appliedShortcut || isUpdatingShortcut) {
@@ -239,7 +239,7 @@ export function DesktopAppSettingsSection({
               type="text"
               value={shortcutInput}
               onChange={(e) => setShortcutInput(e.target.value)}
-              placeholder="CommandOrControl+Shift+I"
+              placeholder="Alt+Shift+I"
               className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-[#F7F3EC] border border-[#2E2620]/15 text-[12.5px] text-[#2E2620] focus:outline-none focus:border-[#437273]"
             />
             <button
