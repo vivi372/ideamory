@@ -140,7 +140,7 @@ export function MemoRow({
             clearTimer();
             onLongPress();
           }}
-          style={{ touchAction: "manipulation" }}
+          style={{ touchAction: "pan-y" }}
           className={`group py-3.5 px-2.5 rounded-xl border-b transition-[background-color,border-color,box-shadow] duration-[420ms] ease-out ${
             isEditingTarget
               ? "bg-[#EDE7DC] border-transparent shadow-[inset_3px_0_0_#437273]"

@@ -140,7 +140,7 @@ export function FeedWorkspaceView({
   );
 
   return (
-    <main className="flex-1 overflow-y-auto w-full">
+    <main className="flex-1 overflow-y-auto touch-pan-y overscroll-y-contain w-full">
       <div className="w-full max-w-2xl mx-auto px-4 pb-36">
         {/* TIER 1: Non-Blocking Tonal Skeleton Loading */}
         {isSkeletonLoading && subScreen === null ? (
