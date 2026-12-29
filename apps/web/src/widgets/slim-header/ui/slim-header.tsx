@@ -77,7 +77,7 @@ export function SlimHeader({
                 <ArrowLeft className="w-[18px] h-[18px]" strokeWidth={ICON_STROKE} />
               </button>
               <div className="flex items-baseline gap-1.5 min-w-0">
-                <h1 className="font-editorial text-[16px] leading-none font-semibold tracking-[-0.02em] text-[#2E2620] flex items-center gap-1.5 truncate">
+                <h1 className="font-editorial text-[16px] leading-[1.35] font-semibold tracking-[-0.02em] text-[#2E2620] flex items-center gap-1.5 truncate">
                   {subScreen === "ai" && (
                     <Sparkles
                       className="w-4 h-4 text-[#437273] shrink-0"
@@ -111,7 +111,7 @@ export function SlimHeader({
                 </button>
               )}
               <div className="flex items-baseline gap-1.5 min-w-0">
-                <h1 className="font-editorial text-[16px] leading-none font-semibold tracking-[-0.02em] text-[#2E2620] truncate">
+                <h1 className="font-editorial text-[16px] leading-[1.35] font-semibold tracking-[-0.02em] text-[#2E2620] truncate">
                   {selectedCategoryName || "전체"}
                 </h1>
                 <span className="text-[11.5px] leading-none font-medium text-[#2E2620]/45 tabular-nums shrink-0">
