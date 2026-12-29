@@ -38,7 +38,7 @@ export function OfflineBoundary({ children }: OfflineBoundaryProps) {
     >
       <div className="relative mb-6 grid place-items-center">
         <img
-          src="/ideamory-app-icon.jpg"
+          src="/ideamory-app-icon.png"
           alt="Ideamory 로고"
           className="w-20 h-20 rounded-[22px] object-cover opacity-55 border border-[#2E2620]/15"
         />

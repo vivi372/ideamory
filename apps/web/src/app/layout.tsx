@@ -26,8 +26,8 @@ export const metadata: Metadata = {
   description:
     "떠오른 순간, 정리하지 말고 그대로. Ideamory는 당신의 생각을 위한 초경량 메모 서비스입니다.",
   icons: {
-    icon: [{ url: "/ideamory-app-icon.jpg", type: "image/jpeg" }],
-    apple: "/ideamory-app-icon.jpg",
+    icon: [{ url: "/ideamory-app-icon.png", type: "image/png" }],
+    apple: "/ideamory-app-icon.png",
   },
   openGraph: {
     title: "Ideamory — 생각을 담는 기억 캐시",
