@@ -5,9 +5,10 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        editorial: ["var(--font-editorial)", "Georgia", "serif"],
+        editorial: ['"Hahmlet"', "Georgia", "serif"],
         body: [
-          "var(--font-body)",
+          '"IBM Plex Sans KR"',
+          '"Malgun Gothic"',
           "-apple-system",
           "BlinkMacSystemFont",
           "sans-serif",
