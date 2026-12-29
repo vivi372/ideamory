@@ -58,7 +58,7 @@ export function DownloadContentSection() {
     <div className="space-y-8">
       {/* Hero Card */}
       <section className="bg-[#FDFBF7] border border-[#2E2620]/10 rounded-3xl px-6 py-8 text-center shadow-[0_6px_24px_rgba(46,38,32,0.05)]">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#437273]/10 text-[#437273] text-[11px] font-semibold">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#437273]/15 text-[#2F595A] text-[11.5px] font-semibold">
           <Sparkles className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
           <span>Capacitor Android · v{APK_VERSION}</span>
         </div>
@@ -79,7 +79,7 @@ export function DownloadContentSection() {
           <span className="text-[#437273]">Ideamory Android</span>
         </h1>
 
-        <p className="mt-3 max-w-md mx-auto text-[13.5px] leading-[21px] text-[#2E2620]/65">
+        <p className="mt-3 max-w-md mx-auto text-[14px] leading-[22px] text-[#2E2620]/80">
           웹 브라우저뿐만 아니라 유튜브·인스타·뉴스 앱에서{" "}
           <strong className="font-semibold text-[#2E2620]">공유하기</strong> 한 번으로
           생각과 링크를 즉시 담아보세요.
@@ -104,7 +104,7 @@ export function DownloadContentSection() {
           </Link>
         </div>
 
-        <p className="mt-3 text-[11.5px] text-[#2E2620]/45">
+        <p className="mt-3 text-[12px] text-[#2E2620]/65">
           파일명: <code className="font-mono">{APK_FILE_NAME}</code> · Android 8.0 이상 지원
         </p>
       </section>
@@ -126,7 +126,7 @@ export function DownloadContentSection() {
               <h3 className="text-[13.5px] font-semibold text-[#2E2620]">
                 {item.title}
               </h3>
-              <p className="text-[12.5px] leading-[19px] text-[#2E2620]/65">
+              <p className="text-[13px] leading-[19.5px] text-[#2E2620]/80">
                 {item.description}
               </p>
             </div>
@@ -153,7 +153,7 @@ export function DownloadContentSection() {
                 <p className="text-[13px] font-medium text-[#2E2620]">
                   {item.title}
                 </p>
-                <p className="text-[12.5px] leading-[18.5px] text-[#2E2620]/60">
+                <p className="text-[13px] leading-[19.5px] text-[#2E2620]/75">
                   {item.description}
                 </p>
               </div>
@@ -161,7 +161,7 @@ export function DownloadContentSection() {
           ))}
         </ol>
 
-        <div className="pt-2 border-t border-[#2E2620]/[0.07] flex items-center gap-2 text-[12px] text-[#2E2620]/55">
+        <div className="pt-2 border-t border-[#2E2620]/10 flex items-center gap-2 text-[12.5px] text-[#2E2620]/70">
           <ShieldCheck className="w-4 h-4 text-[#437273] shrink-0" strokeWidth={1.5} aria-hidden="true" />
           <span>설치 후 게스트 모드로 즉시 시작하며, 소셜 연동 시 기존 메모가 그대로 이어집니다.</span>
         </div>
