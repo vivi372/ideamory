@@ -8,7 +8,7 @@ import {
 } from "@/shared/api";
 import { clearByokConfig } from "@/shared/lib/byok-storage";
 import { useFeedbackStore } from "@/shared/lib/feedback/use-feedback";
-import { isCapacitorNative } from "@/shared/lib/native-bridge";
+import { isCapacitorNative, isTauri, openExternalUrl } from "@/shared/lib/native-bridge";
 import { generateUuidV7 } from "@/shared/lib/uuid-v7";
 import { useViewStore } from "@/shared/model/view-store";
 import {
@@ -158,17 +158,22 @@ export function useAuthDrawer() {
     }
 
     rememberPendingOAuthProvider(provider);
-    if (isCapacitorNative()) {
+    if (isCapacitorNative() || isTauri()) {
       setSocialSheetOpen(false);
       setDrawerOpen(false);
     }
-    const redirectUrl = isCapacitorNative()
-      ? "com.ideamory.app://auth/callback"
-      : window.location.origin;
+    const redirectUrl = isTauri()
+      ? "ideamory://auth/callback"
+      : isCapacitorNative()
+        ? "com.ideamory.app://auth/callback"
+        : window.location.origin;
     const redirectTo = encodeURIComponent(redirectUrl);
-    window.location.assign(
-      `${supabaseUrl.replace(/\/+$/, "")}/auth/v1/authorize?provider=${provider}&redirect_to=${redirectTo}`
-    );
+    const authorizeUrl = `${supabaseUrl.replace(/\/+$/, "")}/auth/v1/authorize?provider=${provider}&redirect_to=${redirectTo}`;
+    if (isTauri()) {
+      void openExternalUrl(authorizeUrl);
+      return;
+    }
+    window.location.assign(authorizeUrl);
   };
 
   const categories = categoriesQuery.data ?? [];

@@ -19,7 +19,7 @@ import {
   subscribeAuthSessionExpired,
 } from "@/shared/api";
 import { useFeedbackStore } from "@/shared/lib/feedback/use-feedback";
-import { isCapacitorNative } from "@/shared/lib/native-bridge";
+import { isCapacitorNative, isTauri, subscribeTauriDeepLink } from "@/shared/lib/native-bridge";
 import { generateUuidV7 } from "@/shared/lib/uuid-v7";
 import { initGuestSessionApi, linkSocialAccountApi } from "../api/auth.api";
 import { useAuthStore, type SocialProvider } from "../model/auth-store";
@@ -463,9 +463,24 @@ export function useGuestBootstrap(): { isBootstrapped: boolean } {
 
     let removeUrlListener: (() => Promise<void>) | undefined;
     let removeStateListener: (() => Promise<void>) | undefined;
+    let removeTauriDeepLinkListener: (() => void) | undefined;
     let isUnmounted = false;
 
-    if (isCapacitorNative()) {
+    if (isTauri()) {
+      void subscribeTauriDeepLink((url) => {
+        cancelPendingCleanup();
+        const oauthCallback = parseOAuthCallbackFromUrlString(url, false);
+        if (oauthCallback) {
+          void handleOAuthCallback(oauthCallback, queryClient);
+        }
+      }).then((unlisten) => {
+        if (isUnmounted) {
+          unlisten();
+          return;
+        }
+        removeTauriDeepLinkListener = unlisten;
+      });
+    } else if (isCapacitorNative()) {
       void CapacitorApp.addListener("appUrlOpen", ({ url }) => {
         cancelPendingCleanup();
         const oauthCallback = parseOAuthCallbackFromUrlString(url, false);
@@ -502,6 +517,9 @@ export function useGuestBootstrap(): { isBootstrapped: boolean } {
       }
       if (removeStateListener) {
         void removeStateListener();
+      }
+      if (removeTauriDeepLinkListener) {
+        removeTauriDeepLinkListener();
       }
     };
   }, [queryClient]);

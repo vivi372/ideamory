@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { TauriDesktopShell } from "@/widgets/desktop-shell";
 import { OfflineBoundary } from "@/widgets/offline-view";
 import { BackButtonProvider } from "./providers/back-button-provider";
 import { FeedbackProvider } from "./providers/feedback-provider";
@@ -54,9 +55,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="font-body">
         <QueryProvider>
           <FeedbackProvider>
-            <OfflineBoundary>
-              <BackButtonProvider>{children}</BackButtonProvider>
-            </OfflineBoundary>
+            <TauriDesktopShell>
+              <OfflineBoundary>
+                <BackButtonProvider>{children}</BackButtonProvider>
+              </OfflineBoundary>
+            </TauriDesktopShell>
           </FeedbackProvider>
         </QueryProvider>
       </body>

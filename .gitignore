@@ -8,6 +8,7 @@ build/
 .next/
 .next-export/
 out/
+target/
 *.tsbuildinfo
 
 # Turborepo cache
