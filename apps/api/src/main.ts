@@ -66,6 +66,14 @@ async function bootstrap() {
       }
     },
     credentials: true,
+    allowedHeaders: [
+      "Content-Type",
+      "X-Trace-Id",
+      "X-Guest-Token",
+      "Authorization",
+      "X-Gemini-Api-Key",
+      "X-Gemini-Model",
+    ],
     exposedHeaders: ["X-Trace-Id"],
   });
 

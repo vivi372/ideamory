@@ -15,37 +15,24 @@ import {
   User,
   UserCheck,
 } from "lucide-react";
+import type { ModelOptionDto } from "@ideamory/api-spec";
 import type { SocialProvider } from "@/features/auth-drawer";
-import { useByokMcpMockStore } from "@/features/byok-mcp-mock";
+import { useVerifyGeminiKey } from "@/features/byok-config";
 import {
   useIssueMcpKey,
   useMcpKeyStatus,
   useRevokeMcpKey,
 } from "@/features/mcp-keys";
+import {
+  clearByokConfig,
+  getByokApiKey,
+  getByokModel,
+  saveByokConfig,
+} from "@/shared/lib/byok-storage";
+import { ApiClientError } from "@/shared/api";
 import { normalizeCategoryName } from "@/shared/lib/text-utils";
 
 const ICON_STROKE = 1.25;
-
-const BYOK_MODELS = [
-  {
-    id: "gemini-2.5-flash",
-    label: "gemini-2.5-flash",
-    badge: "권장",
-    desc: "빠른 응답과 균형 잡힌 요약",
-  },
-  {
-    id: "gemini-2.5-pro",
-    label: "gemini-2.5-pro",
-    badge: "고성능",
-    desc: "깊은 문맥 추론과 정교한 답변",
-  },
-  {
-    id: "gemini-2.0-flash-lite",
-    label: "gemini-2.0-flash-lite",
-    badge: "경량",
-    desc: "가볍고 비용 효율적인 분류",
-  },
-];
 
 export interface SettingsViewProps {
   isBootstrapped: boolean;
@@ -61,9 +48,9 @@ export interface SettingsViewProps {
 }
 
 /**
- * 1-Depth 전용 설정 뷰(계정 · MCP 키 관리 · BYOK 스텁 · 사용 가이드)입니다.
- * - 계정 및 MCP 키 관리는 실제 백엔드 REST API(`/api/v1/auth/*`, `/api/v1/mcp-keys`)와 연동됩니다.
- * - BYOK 섹션은 3단계 범위이므로 기존 Mock 스텁 상태를 유지합니다.
+ * 1-Depth 전용 설정 뷰(계정 · MCP 키 관리 · BYOK Gemini AI 엔진 · 사용 가이드)입니다.
+ * - 계정, MCP 키, BYOK(`POST /api/v1/ai/verify-key`) 모두 실제 백엔드 REST API와 연동됩니다.
+ * - BYOK API 키와 선택 모델은 서버 DB에 저장하지 않고 브라우저 `localStorage`에만 보관합니다.
  * - `[사용 가이드 보기]`는 기존 `/guide` 라우트로 이동합니다.
  */
 export function SettingsView({
@@ -88,17 +75,28 @@ export function SettingsView({
   const [fixedCategory, setFixedCategory] = useState("아이디어");
   const [revealedMcpKey, setRevealedMcpKey] = useState<string | null>(null);
 
-  // 3단계 제외 범위: BYOK 섹션은 스텁 상태 유지
-  const byok = useByokMcpMockStore((s) => s.byok);
-  const updateByok = useByokMcpMockStore((s) => s.updateByok);
-  const testByokConnection = useByokMcpMockStore((s) => s.testByokConnection);
-  const restoreDefaultByok = useByokMcpMockStore((s) => s.restoreDefaultByok);
+  // Real BYOK API & localStorage Sync
+  const verifyKeyMutation = useVerifyGeminiKey();
+  const [byokApiKey, setByokApiKey] = useState<string>("");
+  const [byokModels, setByokModels] = useState<ModelOptionDto[]>([]);
+  const [selectedModel, setSelectedModel] = useState<string>("");
+  const [isByokVerified, setIsByokVerified] = useState<boolean>(false);
+  const [savedByokModel, setSavedByokModel] = useState<string | null>(null);
+  const [byokFieldError, setByokFieldError] = useState<string | null>(null);
 
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const modelDropdownRef = useRef<HTMLDivElement | null>(null);
 
-  const selectedModelMeta =
-    BYOK_MODELS.find((m) => m.id === byok.model) || BYOK_MODELS[0];
+  // 마운트 시 localStorage에서 저장된 BYOK 키·모델 복원 (새로고침 재진입 시 적용 상태 유지)
+  useEffect(() => {
+    const storedKey = getByokApiKey();
+    const storedModel = getByokModel();
+    if (storedKey && storedModel) {
+      setByokApiKey(storedKey);
+      setSelectedModel(storedModel);
+      setSavedByokModel(storedModel);
+    }
+  }, []);
 
   useEffect(() => {
     if (!modelMenuOpen) return;
@@ -156,6 +154,53 @@ export function SettingsView({
     }
   };
 
+  const handleTestByok = async () => {
+    const trimmed = byokApiKey.trim();
+    if (!trimmed || verifyKeyMutation.isPending) return;
+    setByokFieldError(null);
+    try {
+      const res = await verifyKeyMutation.mutateAsync({ apiKey: trimmed });
+      setByokModels(res.models);
+      setIsByokVerified(res.valid && res.models.length > 0);
+      if (res.models.length > 0) {
+        const hasCurrent = res.models.some((m) => m.id === selectedModel);
+        if (!hasCurrent) {
+          setSelectedModel(res.models[0].id);
+        }
+      }
+      showToast("연결 테스트를 통과했습니다. 모델을 선택해 저장하세요.");
+    } catch (error) {
+      setIsByokVerified(false);
+      setByokModels([]);
+      if (error instanceof ApiClientError && error.uxTag === "FIELD") {
+        setByokFieldError(error.message);
+      }
+    }
+  };
+
+  const handleSaveByok = () => {
+    if (!isByokVerified || !selectedModel || !byokApiKey.trim()) return;
+    saveByokConfig({
+      apiKey: byokApiKey.trim(),
+      model: selectedModel,
+    });
+    setSavedByokModel(selectedModel);
+    showToast(`커스텀 모델(${selectedModel})이 저장되었습니다.`);
+  };
+
+  const handleRestoreByok = () => {
+    clearByokConfig();
+    setByokApiKey("");
+    setByokModels([]);
+    setSelectedModel("");
+    setIsByokVerified(false);
+    setSavedByokModel(null);
+    setModelMenuOpen(false);
+    showToast("기본 AI 설정으로 복원했습니다.");
+  };
+
+  const selectedModelMeta =
+    byokModels.find((m) => m.id === selectedModel) ?? byokModels[0];
   const hasActiveMcpKey = Boolean(mcpStatus?.hasKey);
 
   return (
@@ -366,7 +411,7 @@ export function SettingsView({
         </div>
       </section>
 
-      {/* 3. AI 엔진 설정 (BYOK API 키 · 모델 — 3단계 연동 전 스텁 유지) */}
+      {/* 3. AI 엔진 설정 (BYOK API 키 · 모델 — 실연동) */}
       <section className="space-y-2.5">
         <h2 className="font-editorial text-[13px] font-semibold text-[#2E2620]/60">
           AI 엔진 설정 (BYOK API 키 · 모델)
@@ -380,35 +425,37 @@ export function SettingsView({
             <div className="flex items-center gap-2">
               <input
                 type="password"
-                value={byok.apiKey}
-                onChange={(e) =>
-                  updateByok((p) => ({
-                    ...p,
-                    apiKey: e.target.value,
-                    verified: false,
-                  }))
-                }
+                value={byokApiKey}
+                onChange={(e) => {
+                  setByokApiKey(e.target.value);
+                  setIsByokVerified(false);
+                  setByokModels([]);
+                  setModelMenuOpen(false);
+                  setByokFieldError(null);
+                }}
                 placeholder="AIzaSy..."
-                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#FDFBF7] text-[12.5px] text-[#2E2620] placeholder:text-[#2E2620]/35 focus:outline-none"
+                aria-invalid={Boolean(byokFieldError)}
+                className={`flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#FDFBF7] text-[12.5px] text-[#2E2620] placeholder:text-[#2E2620]/35 focus:outline-none ${
+                  byokFieldError ? "border border-[#B54A3E]" : ""
+                }`}
               />
               <button
                 type="button"
-                disabled={!byok.apiKey.trim() || byok.testing}
-                onClick={() =>
-                  testByokConnection(() =>
-                    showToast(
-                      "연결 테스트를 통과했습니다. 모델을 선택해 저장하세요.",
-                    ),
-                  )
-                }
+                disabled={!byokApiKey.trim() || verifyKeyMutation.isPending}
+                onClick={() => void handleTestByok()}
                 className="shrink-0 px-3 py-2 rounded-xl bg-[#FDFBF7] hover:bg-[#F3EEE6] disabled:opacity-45 text-[12px] font-medium text-[#2E2620] transition-colors"
               >
-                {byok.testing ? "확인 중..." : "연결 테스트"}
+                {verifyKeyMutation.isPending ? "확인 중..." : "연결 테스트"}
               </button>
             </div>
+            {byokFieldError && (
+              <p role="alert" className="text-[11.5px] text-[#B54A3E] px-1">
+                {byokFieldError}
+              </p>
+            )}
           </div>
 
-          {byok.verified && (
+          {isByokVerified && byokModels.length > 0 && selectedModelMeta && (
             <div className="space-y-2.5 pt-1 animate-memo-in">
               <div className="space-y-1 relative" ref={modelDropdownRef}>
                 <label className="text-[11.5px] text-[#437273] font-medium">
@@ -423,11 +470,14 @@ export function SettingsView({
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <span className="font-medium truncate">
-                      {selectedModelMeta.label}
+                      {selectedModelMeta.id}
                     </span>
-                    <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#EDE7DC] text-[10.5px] font-medium text-[#2E2620]/70">
-                      {selectedModelMeta.badge}
-                    </span>
+                    {selectedModelMeta.displayName &&
+                      selectedModelMeta.displayName !== selectedModelMeta.id && (
+                        <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#EDE7DC] text-[10.5px] font-medium text-[#2E2620]/70 truncate max-w-[140px]">
+                          {selectedModelMeta.displayName}
+                        </span>
+                      )}
                   </span>
                   <ChevronDown
                     className={`w-4 h-4 text-[#2E2620]/50 shrink-0 transition-transform duration-200 ${
@@ -440,10 +490,10 @@ export function SettingsView({
                 {modelMenuOpen && (
                   <div
                     role="listbox"
-                    className="tactile-card absolute left-0 right-0 mt-1.5 z-30 rounded-xl p-1.5 space-y-0.5 animate-modal-in"
+                    className="tactile-card absolute left-0 right-0 mt-1.5 z-30 rounded-xl p-1.5 space-y-0.5 max-h-56 overflow-y-auto animate-modal-in"
                   >
-                    {BYOK_MODELS.map((opt) => {
-                      const active = opt.id === byok.model;
+                    {byokModels.map((opt) => {
+                      const active = opt.id === selectedModel;
                       return (
                         <button
                           key={opt.id}
@@ -451,7 +501,7 @@ export function SettingsView({
                           role="option"
                           aria-selected={active}
                           onClick={() => {
-                            updateByok((p) => ({ ...p, model: opt.id }));
+                            setSelectedModel(opt.id);
                             setModelMenuOpen(false);
                           }}
                           className={`w-full px-2.5 py-2 rounded-lg text-left flex items-center justify-between gap-2 transition-colors ${
@@ -461,17 +511,14 @@ export function SettingsView({
                           }`}
                         >
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[12.5px] font-medium truncate">
-                                {opt.label}
-                              </span>
-                              <span className="px-1.5 py-0.5 rounded bg-[#EDE7DC] text-[10px] font-medium text-[#2E2620]/65">
-                                {opt.badge}
-                              </span>
+                            <div className="text-[12.5px] font-medium truncate">
+                              {opt.id}
                             </div>
-                            <p className="text-[11px] text-[#2E2620]/50 mt-0.5 truncate">
-                              {opt.desc}
-                            </p>
+                            {opt.displayName && opt.displayName !== opt.id && (
+                              <p className="text-[11px] text-[#2E2620]/50 mt-0.5 truncate">
+                                {opt.displayName}
+                              </p>
+                            )}
                           </div>
                           {active && (
                             <Check
@@ -487,10 +534,7 @@ export function SettingsView({
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  updateByok((p) => ({ ...p, saved: true }));
-                  showToast(`커스텀 모델(${byok.model})이 저장되었습니다.`);
-                }}
+                onClick={handleSaveByok}
                 className="tactile-card tactile-press w-full py-2 rounded-xl text-[12.5px] font-semibold text-[#437273]"
               >
                 저장
@@ -498,18 +542,15 @@ export function SettingsView({
             </div>
           )}
 
-          {byok.saved && (
-            <div className="pt-2 border-t border-[#2E2620]/[0.07] flex items-center justify-between text-[12px]">
-              <span className="text-[#437273] font-medium">
-                적용 중: {byok.model}
+          {savedByokModel && (
+            <div className="pt-2 border-t border-[#2E2620]/[0.07] flex items-center justify-between text-[12px] gap-2">
+              <span className="text-[#437273] font-medium truncate">
+                적용 중: {savedByokModel}
               </span>
               <button
                 type="button"
-                onClick={() => {
-                  restoreDefaultByok();
-                  showToast("기본 AI 설정으로 복원했습니다.");
-                }}
-                className="text-[#2E2620]/60 hover:text-[#2E2620] underline underline-offset-2"
+                onClick={handleRestoreByok}
+                className="shrink-0 text-[#2E2620]/60 hover:text-[#2E2620] underline underline-offset-2"
               >
                 기본 설정으로 복원
               </button>

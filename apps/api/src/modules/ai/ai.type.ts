@@ -10,3 +10,12 @@ export interface ParsedDirectiveResult {
   cleanedContent: string;
 }
 
+/**
+ * 요청 헤더(`X-Gemini-Api-Key`, `X-Gemini-Model`)에서 추출한 BYOK 설정 컨텍스트입니다.
+ */
+export interface ByokContext {
+  /** 사용자 개인 Google Gemini API Key (미전달 시 서버 기본 키 Fallback) */
+  apiKey?: string;
+  /** 사용자가 선택한 Gemini 생성 모델 ID (미전달 시 서버 기본 모델 Fallback) */
+  model?: string;
+}

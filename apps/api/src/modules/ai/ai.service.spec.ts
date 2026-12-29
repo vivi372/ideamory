@@ -212,5 +212,114 @@ describe("AiService (문두 @지시어 파싱, Gemini 가변 분류 & 768차원 
     assert.equal(errorAttempts, 2);
     assert.equal(errorRetryResult?.name, "쇼핑");
   });
+
+  it("시나리오 9: verifyGeminiKey는 generateContent 지원 및 제외 키워드 필터링을 수행하고 400/429/502 UX 태그 예외를 매핑해야 한다", async () => {
+    const originalFetch = globalThis.fetch;
+    try {
+      // 1) 정상 응답 + 2단계 모델 필터링
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            models: [
+              {
+                name: "models/gemini-2.5-flash",
+                displayName: "Gemini 2.5 Flash",
+                supportedGenerationMethods: ["generateContent"],
+              },
+              {
+                name: "models/text-embedding-004",
+                displayName: "Text Embedding 004",
+                supportedGenerationMethods: ["embedContent"],
+              },
+              {
+                name: "models/gemini-2.5-flash-tts",
+                displayName: "Gemini TTS",
+                supportedGenerationMethods: ["generateContent"],
+              },
+              {
+                name: "models/gemini-image-gen",
+                displayName: "Gemini Image",
+                supportedGenerationMethods: ["generateContent"],
+              },
+            ],
+          }),
+          { status: 200 }
+        )) as typeof fetch;
+
+      const verified = await aiService.verifyGeminiKey("AIzaSyValidKey123");
+      assert.equal(verified.valid, true);
+      assert.deepEqual(verified.models, [
+        { id: "gemini-2.5-flash", displayName: "Gemini 2.5 Flash" },
+      ]);
+
+      // 2) 400/401/403 -> AI_FIELD_INVALID_API_KEY
+      globalThis.fetch = (async () =>
+        new Response("{}", { status: 400 })) as typeof fetch;
+      await assert.rejects(
+        () => aiService.verifyGeminiKey("bad-key"),
+        (err: any) => err?.errorCode === "AI_FIELD_INVALID_API_KEY"
+      );
+
+      // 3) 429 -> AI_WARN_QUOTA_EXCEEDED
+      globalThis.fetch = (async () =>
+        new Response("{}", { status: 429 })) as typeof fetch;
+      await assert.rejects(
+        () => aiService.verifyGeminiKey("quota-key"),
+        (err: any) => err?.errorCode === "AI_WARN_QUOTA_EXCEEDED"
+      );
+
+      // 4) 네트워크 장애 -> AI_ERROR_CONNECTION_FAILED
+      globalThis.fetch = (async () => {
+        throw new Error("Network failure");
+      }) as typeof fetch;
+      await assert.rejects(
+        () => aiService.verifyGeminiKey("net-err-key"),
+        (err: any) => err?.errorCode === "AI_ERROR_CONNECTION_FAILED"
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("시나리오 10: BYOK 커스텀 모델 우선 적용 및 임베딩 모델 text-embedding-004 고정, 로그 마스킹을 보장해야 한다", async () => {
+    const { sanitizeForLog } = await import(
+      "../../common/utils/log-sanitizer.util"
+    );
+    const sanitized = sanitizeForLog({
+      "x-gemini-api-key": "AIzaSySecretKey",
+      url: "https://generativelanguage.googleapis.com/v1beta/models?key=AIzaSySecretKey",
+    }) as Record<string, unknown>;
+    assert.equal(sanitized["x-gemini-api-key"], "[MASKED]");
+    assert.equal(
+      sanitized["url"],
+      "https://generativelanguage.googleapis.com/v1beta/models?key=[MASKED]"
+    );
+
+    let usedGenModel = "";
+    let usedEmbedModel = "";
+    (aiService as any).getClient = () => ({
+      models: {
+        generateContent: async (params: any) => {
+          usedGenModel = params.model;
+          return { text: "개발" };
+        },
+        embedContent: async (params: any) => {
+          usedEmbedModel = params.model;
+          return { embeddings: [{ values: new Array(768).fill(0.1) }] };
+        },
+      },
+    });
+
+    await aiService.classifyMemoCategory("코드", [], {
+      apiKey: "custom-key",
+      model: "gemini-2.5-pro",
+    });
+    assert.equal(usedGenModel, "gemini-2.5-pro");
+
+    await aiService.generateEmbedding("임베딩 테스트", {
+      apiKey: "custom-key",
+    });
+    assert.equal(usedEmbedModel, "text-embedding-004");
+  });
 });
 
