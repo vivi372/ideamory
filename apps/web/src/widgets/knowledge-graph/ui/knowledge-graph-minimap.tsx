@@ -127,7 +127,7 @@ export function KnowledgeGraphMinimap({
     }
 
     ctx.lineWidth = 1;
-    ctx.strokeStyle = "rgba(229, 169, 92, 0.28)";
+    ctx.strokeStyle = "rgba(46, 38, 32, 0.18)";
     for (const link of graphData.links as unknown as LinkObject<GraphNode, GraphLink>[]) {
       const src = getEndpointNode(link.source, nodeMap);
       const tgt = getEndpointNode(link.target, nodeMap);
@@ -152,7 +152,7 @@ export function KnowledgeGraphMinimap({
       const isFocused = focusedNodeId === String(node.id);
       ctx.beginPath();
       ctx.arc(mx, my, isFocused ? 3.5 : 2.3, 0, 2 * Math.PI);
-      ctx.fillStyle = isFocused ? "#F6EFE7" : node.color || "#E5A95C";
+      ctx.fillStyle = isFocused ? "#437273" : "rgba(46, 38, 32, 0.45)";
       ctx.fill();
     }
 
@@ -174,10 +174,10 @@ export function KnowledgeGraphMinimap({
         const rw = Math.max(8, toMiniX(bottomRight.x) - rx);
         const rh = Math.max(8, toMiniY(bottomRight.y) - ry);
 
-        ctx.fillStyle = "rgba(229, 169, 92, 0.08)";
+        ctx.fillStyle = "rgba(150, 188, 188, 0.18)";
         ctx.fillRect(rx, ry, rw, rh);
         ctx.lineWidth = 1.25;
-        ctx.strokeStyle = "rgba(229, 169, 92, 0.85)";
+        ctx.strokeStyle = "rgba(67, 114, 115, 0.85)";
         ctx.strokeRect(rx, ry, rw, rh);
       }
     }
@@ -211,15 +211,20 @@ export function KnowledgeGraphMinimap({
 
   return (
     <div
-      className={`graph-minimap${focusedNodeId ? " is-sheet-open" : ""}`}
+      data-graph-minimap="true"
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        fgRef.current?.zoomToFit(280, 40);
+      }}
+      className="absolute top-3 right-3 z-20 rounded-xl bg-[#FDFBF7]/92 border border-[#2E2620]/10 shadow-[0_2px_0_#2E2620] overflow-hidden cursor-crosshair touch-none w-[104px] h-[72px] sm:w-[132px] sm:h-[92px]"
       aria-label="지식망 전체 미니맵"
-      title="클릭하거나 드래그하여 그래프 이동"
+      title="드래그하여 이동 · 더블클릭 시 초기화"
     >
       <canvas
         ref={canvasRef}
-        width={156}
-        height={104}
-        className="graph-minimap-canvas"
+        width={132}
+        height={92}
+        className="w-full h-full block"
         onPointerDown={(event) => {
           event.stopPropagation();
           const fg = fgRef.current;

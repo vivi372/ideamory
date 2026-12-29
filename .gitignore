@@ -40,3 +40,7 @@ Thumbs.db
 # Local v0 publishing reference repo
 publishing/
 
+# Temporary agent spec files
+CURRENT_UNIT_SPEC.md
+CURRENT_TEST_SPEC.md
+

@@ -193,3 +193,72 @@ export function buildKnowledgeGraphData(
     links: Array.from(edgeMap.values()),
   };
 }
+
+/**
+ * 1단계 Mock 단독 실행 환경의 `MemoItem[]` 및 `RelationEdge[]`를
+ * `react-force-graph-2d`용 `GraphData`로 변환합니다.
+ *
+ * @param memos 활성 메모 목록
+ * @param edges 유사도 간선 목록
+ * @param threshold 연결도 임계치 (기본 0.75)
+ * @returns ForceGraph2D용 그래프 데이터
+ */
+export function buildMockGraphData(
+  memos: readonly {
+    id: string;
+    content: string;
+    category: string | null;
+    status: MemoAiStatus;
+    createdAt: string;
+    deletedAt: string | null;
+  }[],
+  edges: readonly { source: string; target: string; similarity: number }[],
+  threshold: number,
+): GraphData {
+  const nodeIds = new Set(memos.map((m) => m.id));
+  const degreeMap = new Map<string, number>();
+  const links: GraphLink[] = [];
+
+  for (const edge of edges) {
+    if (
+      edge.similarity >= threshold &&
+      nodeIds.has(edge.source) &&
+      nodeIds.has(edge.target)
+    ) {
+      links.push({
+        source: edge.source,
+        target: edge.target,
+        similarity: edge.similarity,
+      });
+      degreeMap.set(edge.source, (degreeMap.get(edge.source) ?? 0) + 1);
+      degreeMap.set(edge.target, (degreeMap.get(edge.target) ?? 0) + 1);
+    }
+  }
+
+  const nodes: GraphNode[] = memos.map((m) => {
+    const degree = degreeMap.get(m.id) ?? 0;
+    const dtoMemo: MemoResponseDto = {
+      id: m.id,
+      content: m.content,
+      categoryId: m.category ?? "uncategorized",
+      categoryName: m.category ?? "미분류",
+      aiStatus: m.status,
+      deletedAt: m.deletedAt,
+      createdAt: m.createdAt,
+      relatedCount: degree,
+    };
+
+    return {
+      id: m.id,
+      label: extractNodeLabel(m.content, 16),
+      categoryName: m.category,
+      color: "#E2D9CA",
+      val: Math.max(2.5, Math.min(5.5, 2.5 + degree * 0.5)),
+      relatedCount: degree,
+      memo: dtoMemo,
+    };
+  });
+
+  return { nodes, links };
+}
+

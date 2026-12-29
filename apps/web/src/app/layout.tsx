@@ -1,10 +1,25 @@
 import type { Metadata, Viewport } from "next";
+import { Hahmlet, IBM_Plex_Sans_KR } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { OfflineBoundary } from "@/widgets/offline-view";
 import { BackButtonProvider } from "./providers/back-button-provider";
 import { FeedbackProvider } from "./providers/feedback-provider";
 import { QueryProvider } from "./providers/query-provider";
+
+const hahmlet = Hahmlet({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-editorial",
+  display: "swap",
+});
+
+const ibmPlexSansKr = IBM_Plex_Sans_KR({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-body",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Ideamory — 생각을 담는 기억 캐시",
@@ -23,23 +38,26 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  colorScheme: "dark",
-  themeColor: "#121110",
+  colorScheme: "light",
+  themeColor: "#F7F3EC",
 };
 
 /**
  * Ideamory 루트 레이아웃입니다.
- * 퍼블리싱 다크 비주얼 시스템(`globals.css`), TanStack Query(`QueryProvider`),
- * 브랜드 오프라인 안내 바운더리(`OfflineBoundary`), 전역 피드백(`FeedbackProvider`),
- * 안드로이드 물리 뒤로가기 계층 제어(`BackButtonProvider`)를 최상단에 결합합니다.
+ * `next/font/google` 기반 `Hahmlet` / `IBM Plex Sans KR` 폰트 변수,
+ * TanStack Query(`QueryProvider`), 브랜드 오프라인 안내 바운더리(`OfflineBoundary`),
+ * 전역 피드백(`FeedbackProvider`), 안드로이드 물리 뒤로가기 계층 제어(`BackButtonProvider`)를 결합합니다.
  *
  * @param props 페이지 children
  * @returns HTML 루트 문서
  */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ko">
-      <body className="antialiased">
+    <html
+      lang="ko"
+      className={`${hahmlet.variable} ${ibmPlexSansKr.variable}`}
+    >
+      <body className="font-body antialiased">
         <QueryProvider>
           <FeedbackProvider>
             <OfflineBoundary>
