@@ -209,7 +209,7 @@ export function NavigationDrawerContent({
       </div>
 
       {/* Category Chip Cloud & Automatic Merge Suggestion */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+      <div className="flex-1 overflow-y-auto touch-pan-y overscroll-y-contain px-4 py-4 space-y-4">
         <div className="space-y-2.5">
           <div className="flex items-center justify-between text-[11px] font-medium text-[#2E2620]/50">
             <div className="flex items-center gap-2">
