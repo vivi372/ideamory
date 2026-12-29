@@ -7,7 +7,7 @@
 :root { --navy: #071a30; --ink: #0b2038; --muted: #75869b; --cyan: #28d4e8; --line: #e6edf3; --soft: #f6f9fc; }
 * { box-sizing: border-box; }
 html { background: #f8fbfd; }
-body { margin: 0; background: #f8fbfd; color: var(--ink); font-family: 'Wanted Sans Variable', 'Wanted Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+body { margin: 0; background: #f8fbfd; color: var(--ink); font-family: 'IBM Plex Sans KR', 'Malgun Gothic', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
 button, input, textarea { font: inherit; }
 button { cursor: pointer; }
 .ideamory-shell { min-height: 100vh; position: relative; overflow-x: hidden; overflow-y: visible; background: radial-gradient(circle at 50% 6%, rgba(227,248,252,.9), transparent 32%), #f8fbfd; }

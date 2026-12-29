@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Hahmlet, IBM_Plex_Sans_KR } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { OfflineBoundary } from "@/widgets/offline-view";
@@ -7,19 +6,8 @@ import { BackButtonProvider } from "./providers/back-button-provider";
 import { FeedbackProvider } from "./providers/feedback-provider";
 import { QueryProvider } from "./providers/query-provider";
 
-const hahmlet = Hahmlet({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-editorial",
-  display: "swap",
-});
-
-const ibmPlexSansKr = IBM_Plex_Sans_KR({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-body",
-  display: "swap",
-});
+const GOOGLE_FONTS_HREF =
+  "https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap";
 
 export const metadata: Metadata = {
   title: "Ideamory — 생각을 담는 기억 캐시",
@@ -44,7 +32,7 @@ export const viewport: Viewport = {
 
 /**
  * Ideamory 루트 레이아웃입니다.
- * `next/font/google` 기반 `Hahmlet` / `IBM Plex Sans KR` 폰트 변수,
+ * Google Fonts CSS(`Hahmlet` / `IBM Plex Sans KR`)로 한글 전체 유니코드 범위를 로드하고,
  * TanStack Query(`QueryProvider`), 브랜드 오프라인 안내 바운더리(`OfflineBoundary`),
  * 전역 피드백(`FeedbackProvider`), 안드로이드 물리 뒤로가기 계층 제어(`BackButtonProvider`)를 결합합니다.
  *
@@ -53,11 +41,17 @@ export const viewport: Viewport = {
  */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html
-      lang="ko"
-      className={`${hahmlet.variable} ${ibmPlexSansKr.variable}`}
-    >
-      <body className="font-body antialiased">
+    <html lang="ko">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link rel="stylesheet" href={GOOGLE_FONTS_HREF} />
+      </head>
+      <body className="font-body">
         <QueryProvider>
           <FeedbackProvider>
             <OfflineBoundary>
