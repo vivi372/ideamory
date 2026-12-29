@@ -82,10 +82,10 @@ export function MemoActionSheet({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`tactile-card w-full h-[412px] p-5 flex flex-col overflow-hidden ${
+        className={`tactile-card w-full p-5 flex flex-col overflow-hidden ${
           isMobileView
-            ? `rounded-t-[24px] ${isClosing ? "animate-sheet-down" : "animate-sheet-up"}`
-            : `max-w-md rounded-[22px] ${isClosing ? "animate-modal-out" : "animate-modal-in"}`
+            ? `h-[436px] rounded-t-[24px] ${isClosing ? "animate-sheet-down" : "animate-sheet-up"}`
+            : `h-[412px] max-w-md rounded-[22px] ${isClosing ? "animate-modal-out" : "animate-modal-in"}`
         }`}
       >
         {isMobileView && (
@@ -128,7 +128,7 @@ export function MemoActionSheet({
             className="w-[200%] h-full flex"
           >
             {/* Slide 1: Memo Actions */}
-            <div className="w-1/2 h-full pr-1 flex flex-col justify-between">
+            <div className="w-1/2 h-full pr-1 flex flex-col justify-between gap-3">
               <div className="bg-[#EDE7DC] rounded-xl p-3.5">
                 <p className="text-[13.5px] leading-[20px] text-[#2E2620] line-clamp-2">
                   {memo.content}
