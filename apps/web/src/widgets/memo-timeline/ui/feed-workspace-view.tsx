@@ -1,7 +1,8 @@
 "use client";
 
+import { useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CornerDownRight, Sparkles } from "lucide-react";
+import { CornerDownRight, RefreshCw, Sparkles } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import type {
   AiSearchResponseDto,
@@ -13,6 +14,7 @@ import { MemoRow } from "@/entities/memo";
 import { fetchRelatedMemosApi } from "@/features/related-memos";
 import { queryKeys } from "@/shared/api";
 import { formatCount } from "@/shared/lib/text-utils";
+import { usePullToRefresh } from "../model/use-pull-to-refresh";
 
 const ICON_STROKE = 1.25;
 
@@ -107,6 +109,7 @@ export interface FeedWorkspaceViewProps {
   onLongPress: (memoId: string) => void;
   onJumpToMemo: (memoId: string) => void;
   onOpenLink: (url: string) => void;
+  onRefresh?: () => Promise<void> | void;
 }
 
 /**
@@ -133,14 +136,57 @@ export function FeedWorkspaceView({
   onLongPress,
   onJumpToMemo,
   onOpenLink,
+  onRefresh,
 }: FeedWorkspaceViewProps) {
+  const scrollContainerRef = useRef<HTMLElement | null>(null);
+  const {
+    pullDistance,
+    isRefreshing,
+    isReadyToRefresh,
+    handlePointerDown,
+  } = usePullToRefresh({
+    enabled: subScreen === null && Boolean(onRefresh),
+    scrollContainerRef,
+    onRefresh,
+  });
+
   const exactResults = searchResults.filter((r) => r.ftsScore > 0);
   const relatedResults = searchResults.filter(
     (r) => r.ftsScore === 0 && r.vectorScore >= 0.65,
   );
 
   return (
-    <main className="flex-1 overflow-y-auto touch-pan-y overscroll-y-contain w-full">
+    <main
+      ref={scrollContainerRef}
+      onPointerDown={handlePointerDown}
+      className="flex-1 overflow-y-auto touch-pan-y overscroll-y-contain w-full"
+    >
+      {(pullDistance > 0 || isRefreshing) && (
+        <div
+          style={{ height: `${Math.round(pullDistance)}px` }}
+          className="w-full flex items-center justify-center overflow-hidden transition-[height] duration-150 ease-out"
+        >
+          <div className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#437273]">
+            <RefreshCw
+              className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                isRefreshing
+                  ? "animate-spin"
+                  : isReadyToRefresh
+                    ? "rotate-180"
+                    : "rotate-0"
+              }`}
+              strokeWidth={1.6}
+            />
+            <span>
+              {isRefreshing
+                ? "새로고침 중..."
+                : isReadyToRefresh
+                  ? "놓으면 새로고침"
+                  : "당겨서 새로고침"}
+            </span>
+          </div>
+        </div>
+      )}
       <div className="w-full max-w-2xl mx-auto px-4 pb-36">
         {/* TIER 1: Non-Blocking Tonal Skeleton Loading */}
         {isSkeletonLoading && subScreen === null ? (
