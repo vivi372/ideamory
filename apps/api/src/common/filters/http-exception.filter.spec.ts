@@ -108,7 +108,8 @@ describe("HttpExceptionFilter (표준 ErrorResponseDto 및 UX 태그 자동 분�
     const body = responseMock.capturedBody!;
     assert.equal(body.statusCode, 500);
     assert.equal(body.errorCode, "SYSTEM_FATAL_INTERNAL");
-    assert.equal(body.message, "PostgreSQL connection timeout failure at internal socket");
+    assert.equal(body.message, "서버 내부 오류가 발생했습니다.");
+    assert.equal(body.message.includes("PostgreSQL"), false);
     assert.equal((body as any).stack, undefined);
     assert.match(body.traceId, /^[0-9a-f]{32}$/);
   });
