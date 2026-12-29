@@ -161,7 +161,7 @@ export function TauriDesktopShell({ children }: TauriDesktopShellProps) {
   }
 
   const effectiveOpacity =
-    blurOpacityEnabled && !isFocused && !isHovered ? 0.55 : 1;
+    blurOpacityEnabled && !isFocused && !isHovered ? 0.28 : 1;
 
   const handleTogglePin = () => {
     const next = !alwaysOnTop;
