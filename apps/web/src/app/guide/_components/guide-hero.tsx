@@ -36,7 +36,7 @@ export function GuideHero() {
 
   return (
     <section className="pt-8 pb-6 text-center space-y-5" aria-labelledby="guide-title">
-      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EDE7DC]/80 border border-[#2E2620]/10 text-[10.5px] font-semibold tracking-[0.08em] text-[#437273] uppercase">
+      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EDE7DC] border border-[#2E2620]/15 text-[11px] font-semibold tracking-[0.06em] text-[#2F595A] uppercase">
         <span className="w-1.5 h-1.5 rounded-full bg-[#437273]" />
         <span>YOUR MEMORY CACHE</span>
       </div>
@@ -50,47 +50,47 @@ export function GuideHero() {
         <span className="text-[#437273]">의미는 자연스럽게 이어져요.</span>
       </h1>
 
-      <p className="text-[14px] leading-[22px] text-[#2E2620]/65 max-w-md mx-auto">
+      <p className="text-[14.5px] leading-[23px] text-[#2E2620]/80 max-w-md mx-auto">
         정리보다 먼저 기록하세요.
         <br />
         Ideamory가 당신의 생각을 기억하고 연결합니다.
       </p>
 
       {/* V32 Interactive Memo + 3-Mode Omnibar Preview */}
-      <div className="max-w-md mx-auto bg-[#FDFBF7] border border-[#2E2620]/10 rounded-3xl p-4 text-left shadow-[0_8px_28px_rgba(46,38,32,0.06)] space-y-3">
-        <div className="flex items-center justify-between text-[11px] text-[#2E2620]/45 px-1">
+      <div className="max-w-md mx-auto bg-[#FDFBF7] border border-[#2E2620]/15 rounded-3xl p-4 text-left shadow-[0_8px_28px_rgba(46,38,32,0.06)] space-y-3">
+        <div className="flex items-center justify-between text-[11.5px] text-[#2E2620]/65 px-1">
           <span className="inline-flex items-center gap-1.5 font-medium">
             <span className="w-1.5 h-1.5 rounded-full bg-[#437273] animate-pulse" />
             V32 퀵 캡처 미리보기
           </span>
-          <span className="tabular-nums font-mono text-[10.5px]">00:00.1</span>
+          <span className="tabular-nums font-mono text-[11px]">00:00.1</span>
         </div>
 
         {/* V32 Memo Row */}
         <div
           className={`rounded-2xl border px-3.5 py-3 transition-colors ${
             saved
-              ? "bg-[#437273]/[0.07] border-[#437273]/35"
-              : "bg-[#F7F3EC]/80 border-[#2E2620]/[0.08]"
+              ? "bg-[#437273]/10 border-[#437273]/40"
+              : "bg-[#F7F3EC] border-[#2E2620]/10"
           }`}
         >
-          <div className="flex items-center justify-between text-[11px] text-[#2E2620]/45 mb-1.5">
+          <div className="flex items-center justify-between text-[11.5px] text-[#2E2620]/65 mb-1.5">
             <span className="inline-flex items-center gap-1.5">
               <span>방금 전</span>
-              <span className="px-2 py-0.5 rounded-full bg-[#437273]/12 text-[#437273] font-medium text-[10.5px]">
+              <span className="px-2 py-0.5 rounded-full bg-[#437273]/15 text-[#2F595A] font-semibold text-[11px]">
                 {memoCategory}
               </span>
             </span>
-            <span className="text-[10.5px] font-medium text-[#437273]">
+            <span className="text-[11px] font-semibold text-[#2F595A]">
               {saved ? "저장됨 ✓" : "[연결 2]"}
             </span>
           </div>
-          <p className="text-[13.5px] leading-[20px] text-[#2E2620]">{memoText}</p>
+          <p className="text-[14px] leading-[21px] text-[#2E2620]">{memoText}</p>
         </div>
 
         {/* V32 3-Mode Thumb Omnibar */}
         <div className="pt-1 space-y-2">
-          <div className="inline-flex items-center rounded-full bg-[#EDE7DC]/80 p-0.5 border border-[#2E2620]/[0.07]">
+          <div className="inline-flex items-center rounded-full bg-[#EDE7DC] p-0.5 border border-[#2E2620]/10">
             {(
               [
                 { id: "memo", label: "메모" },
@@ -102,10 +102,10 @@ export function GuideHero() {
                 key={tab.id}
                 type="button"
                 onClick={() => setMode(tab.id)}
-                className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all ${
+                className={`px-3 py-1 rounded-full text-[11.5px] font-medium transition-all ${
                   mode === tab.id
                     ? "bg-[#2E2620] text-[#FDFBF7] shadow-sm"
-                    : "text-[#2E2620]/55 hover:text-[#2E2620]"
+                    : "text-[#2E2620]/70 hover:text-[#2E2620]"
                 }`}
               >
                 {tab.label}
@@ -113,7 +113,7 @@ export function GuideHero() {
             ))}
           </div>
 
-          <div className="flex items-center gap-2 rounded-2xl bg-[#F7F3EC] border border-[#2E2620]/12 px-3 py-2">
+          <div className="flex items-center gap-2 rounded-2xl bg-[#F7F3EC] border border-[#2E2620]/15 px-3 py-2">
             <input
               type="text"
               value={draft}
@@ -132,7 +132,7 @@ export function GuideHero() {
                     : "내 메모를 바탕으로 AI에게 질문하세요..."
               }
               aria-label="V32 옴니바 미리보기 입력"
-              className="flex-1 min-w-0 bg-transparent text-[13px] text-[#2E2620] placeholder:text-[#2E2620]/35 focus:outline-none"
+              className="flex-1 min-w-0 bg-transparent text-[13.5px] text-[#2E2620] placeholder:text-[#2E2620]/45 focus:outline-none"
             />
             <button
               type="button"
@@ -156,7 +156,7 @@ export function GuideHero() {
 
       <a
         href="#guide-features"
-        className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#437273] hover:underline pt-1"
+        className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#2F595A] hover:underline pt-1"
       >
         <span>핵심 기능 한눈에 둘러보기</span>
         <ArrowDown className="w-3.5 h-3.5" strokeWidth={1.6} />
