@@ -46,6 +46,11 @@ export function TauriDesktopShell({ children }: TauriDesktopShellProps) {
     }
 
     setMountedInTauri(true);
+    const prevHtmlBg = document.documentElement.style.background;
+    const prevBodyBg = document.body.style.background;
+    document.documentElement.style.background = "transparent";
+    document.body.style.background = "transparent";
+
     const prefs = readDesktopPreferences();
     setBlurOpacityEnabled(prefs.blurOpacityEnabled);
 
@@ -141,6 +146,8 @@ export function TauriDesktopShell({ children }: TauriDesktopShellProps) {
 
     return () => {
       isDisposed = true;
+      document.documentElement.style.background = prevHtmlBg;
+      document.body.style.background = prevBodyBg;
       window.removeEventListener(TAURI_DESKTOP_PREFS_EVENT, handlePrefsChanged);
       unlistenFocus?.();
       unlistenPin?.();
