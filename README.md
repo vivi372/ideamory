@@ -1,149 +1,128 @@
 # Ideamory (아이디모리)
 
-> **생각이 떠올랐을 때, 정리하지 말고 0.1초 만에 담아두세요.**
->
-> 폴더·태그 정리의 강박을 없애고, **Gemini 768차원 임베딩 · 하이브리드 RAG · 제텔카스텐 지식망**이
-> 메모를 자동으로 분류·연결·브리핑해 주는 **모바일 퍼스트 AI 지식 서재 (Memory Cache)** 입니다.
+> **생각이 사라지기 전에 0.1초 만에 적어두는, 뇌의 캐시 메모리**
 
-<br/>
+[![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](./LICENSE)
+[![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D6?logo=windows&logoColor=white)](https://github.com/vivi372/ideamory/releases/tag/v1.1.6)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)](https://github.com/vivi372/ideamory/releases/tag/v1.1.6)
 
-[![Web Production](https://img.shields.io/badge/Web_Production-ideamory.vercel.app-E5A95C?style=for-the-badge&logo=vercel&logoColor=1C1917)](https://ideamory.vercel.app)
-[![Quick Guide](https://img.shields.io/badge/Quick_Guide-사용_가이드-2A2520?style=for-the-badge&logo=bookstack&logoColor=F0BE78)](https://ideamory.vercel.app/guide)
-[![Android APK](https://img.shields.io/badge/Android_APK-v1.1.4_다운로드-3DDC84?style=for-the-badge&logo=android&logoColor=1C1917)](https://ideamory.vercel.app/download)
-[![API Docs](https://img.shields.io/badge/API_Docs-Swagger_UI-85EA2D?style=for-the-badge&logo=swagger&logoColor=1C1917)](https://p01--ideamory--fyppwr9k8xfj.code.run/api/docs)
-[![Architecture Spec](https://img.shields.io/badge/Architecture_Spec-NotebookLM-4285F4?style=for-the-badge&logo=google&logoColor=FFFFFF)](https://notebook.google.com/notebook/427a06bb-7090-4f15-8360-4189ccdcee63)
+![Ideamory Hero](./docs/images/hero-banner.jpg)
 
-<br/>
+**Ideamory**는 회원가입이나 폴더 정리 고민 없이 떠오른 생각과 링크를 즉시 기록하고, 백그라운드 AI가 알아서 분류·연결·요약해 주는 초경량 메모 앱입니다.
 
 ---
 
-## 1. 한눈에 들어오는 핵심 엔지니어링 지표 (Key Metrics)
+## 목차
 
-| 엔지니어링 핵심 지표 | 달성 수치 및 결과 | 적용 기술 및 아키텍처적 근거 |
-| :--- | :--- | :--- |
-| **앱 진입 및 캡처 레이턴시** | **0.1초 (0ms 체감)** | 가입 절차 없는 단말 고유 익명 세션(`guest_token`) 즉시 발급<br/>`UUIDv7` 선할당 & TanStack Query 낙관적 UI |
-| **백엔드 콜드 스타트 지연** | **0초 (Always-On)** | Northflank Docker 상시 구동 컨테이너 채택으로<br/>서버리스 콜드 스타트 딜레이 완전 제거 |
-| **토큰 검증 네트워크 오버헤드** | **0ms (로컬 인메모리)** | 무거운 Supabase SDK 대신 `jose` 라이브러리로<br/>Supabase Auth ECC(P-256) JWKS 인메모리 서명 검증 |
-| **OGP 크롤링 네트워크 부하** | **N:1 중복 제거 (14일 TTL)** | 1:1 종속 저장을 탈피한 `target_url` UNIQUE 기반<br/>N:1 공유 캐시(`ogp_caches`) 및 자정 만료 스케줄러 |
-| **분산 환경 추적 가시성** | **100% (End-to-End)** | W3C/Sentry 표준 32자리 Hex `X-Trace-Id` 발급·전파<br/>`AsyncLocalStorage` + `@LogTrace()` + Drizzle SQL 전 계층 추적 |
-| **자동화 & E2E 교차 검증** | **단위 128건<br/>E2E Round 1~3 PASS** | 백엔드 `119/119` + 웹 `9/9` 단위 테스트 통과<br/>프로덕션 Web ↔ API ↔ Supabase MCP `execute_sql` 3중 교차 검증 |
-
-<br/>
+- [설치 및 시작하기](#설치-및-시작하기)
+- [핵심 기능 사용법](#핵심-기능-사용법)
+- [Windows 데스크톱 위젯 가이드](#windows-데스크톱-위젯-가이드)
+- [계정 · 백업 · 확장 설정](#계정--백업--확장-설정)
+- [라이선스](#라이선스)
 
 ---
 
-## 2. 핵심 인터랙션 라이브 데모 (Production Recordings)
+## 설치 및 시작하기
 
-> 프로덕션 환경(`https://ideamory.vercel.app`, 모바일 `390×844` 앱 뷰포트)에서 직접 검증·녹화한 핵심 기능 시연입니다.
+### 웹 (설치 없이 바로 사용)
+- 웹 브라우저에서 바로 실행하거나 모바일 전용 다운로드 안내(`/download`) 및 인터랙티브 사용 가이드(`/guide`)를 이용할 수 있습니다.
 
-| 01. 0.1초 퀵 캡처 & `@카테고리` | 02. AI 자동 분류 & OGP 링크 카드 | 03. AI 유사 카테고리 병합 |
-| :---: | :---: | :---: |
-| <img src="docs/demos/01-quick-capture.gif" width="230" alt="01. 0.1초 퀵 캡처" /> | <img src="docs/demos/02-ai-and-ogp.gif" width="230" alt="02. AI 자동 분류 및 OGP" /> | <img src="docs/demos/03-category-merge.gif" width="230" alt="03. AI 유사 카테고리 병합" /> |
-| 문두 `@카테고리` 자동 분리 및<br/>0ms 낙관적 UI 즉시 저장<br/><sub>[고화질 WebM](integration-tests/evidence/round-3/videos/01-quick-capture.webm)</sub> | 미분류 스켈레톤 선저장 ➔<br/>AI 분류 · OGP 카드 자동 전환<br/><sub>[고화질 WebM](integration-tests/evidence/round-3/videos/02-ai-and-ogp.webm)</sub> | 사이드바 `병합` 배지 · 유사도 90% 배너<br/>트랜잭션 기반 원자적 병합<br/><sub>[고화질 WebM](integration-tests/evidence/round-3/videos/03-category-merge.webm)</sub> |
+### Windows 데스크톱 앱
+1. [GitHub Releases (v1.1.6)](https://github.com/vivi372/ideamory/releases/tag/v1.1.6)에서 최신 Windows 설치 파일(`Ideamory_1.1.6_x64-setup.exe` 또는 `.msi`)을 다운로드해 설치합니다.
+2. 앱을 실행하면 별도 가입 없이 **게스트 모드**로 바로 메모를 시작할 수 있습니다.
 
-| 04. 하이브리드 검색 & 연관 메모 | 05. 제텔카스텐 지식망 탐색 | 06. 썸존 `[AI]` RAG 단일 브리핑 |
-| :---: | :---: | :---: |
-| <img src="docs/demos/04-search-and-related.gif" width="230" alt="04. 하이브리드 검색" /> | <img src="docs/demos/05-knowledge-graph.gif" width="230" alt="05. 제텔카스텐 지식망" /> | <img src="docs/demos/06-ai-rag-briefing.gif" width="230" alt="06. AI RAG 브리핑" /> |
-| Tier 1 FTS + Tier 2 Vector<br/>하이브리드 검색 및 1-Depth 필터<br/><sub>[고화질 WebM](integration-tests/evidence/round-3/videos/04-search-and-related.webm)</sub> | `react-force-graph-2d` 기반<br/>연결 강도 실시간 조절 및 탐색<br/><sub>[고화질 WebM](integration-tests/evidence/round-3/videos/05-knowledge-graph.webm)</sub> | 화살표 포커스 헤더 · 1줄 결론+불릿<br/>근거 메모 카드 실시간 연동<br/><sub>[고화질 WebM](integration-tests/evidence/round-3/videos/06-ai-rag-briefing.webm)</sub> |
-
-<br/>
+### Android 앱
+- [GitHub Releases (v1.1.6)](https://github.com/vivi372/ideamory/releases/tag/v1.1.6) 또는 웹 앱 내 `/download` 페이지에서 Android 설치 파일(`ideamory-android-v1.1.6.apk`)을 내려받아 설치합니다.
+- 외부 앱(브라우저, 유튜브 등)에서 **공유하기**를 누르면 Ideamory 입력창으로 링크와 텍스트를 바로 보낼 수 있습니다.
 
 ---
 
-## 3. 시스템 아키텍처 및 기술적 의사결정 (Tech Choices - Why)
+## 핵심 기능 사용법
 
-![Ideamory System Architecture](docs/images/architecture.png)
+### 1. 하단 3모드 플로팅 옴니바 (`메모 · 검색 · AI`)
 
-<br/>
+<!-- TODO: 3모드 옴니바 전환 및 0.1초 캡처 GIF 삽입 -->
+![3모드 플로팅 옴니바 데모](./docs/images/omnibar-demo.gif)
 
-### 기술 선택의 결정적 이유 (Why)
+화면 하단 입력창 하나에서 **메모 작성 · 검색 · AI 질문**을 모두 처리할 수 있습니다.
 
-#### 1) 왜 무거운 Supabase SDK 대신 `jose` 오프라인 검증인가?
-- 백엔드에서 `@supabase/supabase-js`로 매 요청을 검증하면 Supabase Auth 서버와 불필요한 네트워크 왕복이 발생합니다.
-- ECC(P-256) JWKS 공개키를 인메모리에 캐싱하고 `jose`로 로컬 서명 검증만 수행해 **인증 오버헤드를 0ms**로 압축했습니다.
-
-#### 2) 왜 Next.js Server Actions 대신 NestJS 순수 REST API로 일원화했는가?
-- AI 파이프라인 · OGP 크롤링 · DB 트랜잭션까지 Server Actions에 함께 넣으면 프론트엔드와 백엔드 경계가 섞여 유지보수 공수가 크게 늘어납니다.
-- 백엔드 책임을 NestJS REST API로 분리함으로써 **Capacitor 정적 Export**와 **외부 AI 에이전트용 Remote MCP 규격**까지 깔끔하게 일원화했습니다.
-
-#### 3) 왜 Prisma 대신 Drizzle ORM + `postgres.js`인가?
-- `pgvector` 코사인 거리 연산자(`<=>`), `to_tsvector` FTS, 카테고리 매칭 등 **벡터 DB 기반의 복잡한 네이티브 SQL 쿼리**가 핵심입니다.
-- 추상화 계층의 제약 없이 SQL을 정밀하고 가볍게 제어하기 위해 Drizzle ORM을 선택했습니다.
-
-#### 4) 왜 채팅형 RAG 스레드가 아닌 'Single-Briefing Replace'인가?
-- Ideamory AI 검색의 목적은 채팅으로 메모를 고도화하는 것이 아니라 **필요한 메모를 가장 빠르게 찾아 핵심을 파악하는 것**입니다.
-- 따라서 대화 스레드를 누적하지 않고 **오직 최신 1건의 브리핑**만 깔끔하게 교체되도록 설계했습니다.
-
-<br/>
+- **모드 전환**: 좌측 아이콘을 탭하거나 길게 눌러 위아래로 스와이프하세요. (데스크톱에서는 마우스 휠 또는 `Alt+1` / `Alt+2` / `Alt+3`, `Ctrl+K` 지원)
+- **초안 독립 유지**: 모드마다 작성 중이던 내용이 따로 유지되므로, 메모를 적다가 잠깐 검색해도 글이 날아가지 않습니다.
+- **카테고리 직접 지정 (`@카테고리`)**: 문장 맨 앞에 `@아이디어`, `@할일`처럼 적으면 AI 분류를 기다리지 않고 해당 카테고리로 즉시 저장됩니다.
+- **링크 원클릭 붙여넣기**: 클립보드에 URL이 복사되어 있으면 입력창 위에 `링크 붙여넣기` 칩이 자동으로 나타납니다.
 
 ---
 
-## 4. 핵심 엔지니어링 트러블슈팅 (TOP 4)
+### 2. AI 자동 분류 & 연결된 메모 (`[연결 N]`)
 
-#### 1) [인덱스 / 로깅] `UUIDv4` B-Tree 인덱스 파편화와 DB `INSERT` 전 추적 단절
-- **문제**
-  - DB의 `gen_random_uuid()`(v4) 사용 시 무작위 키 생성으로 B-Tree 인덱스 파편화가 발생합니다.
-  - 또한 `INSERT` 전까지는 엔티티 ID를 알 수 없어 요청 초입부터 일관된 로깅이 어렵습니다.
-- **해결**
-  - 클라이언트/DTO 단계에서 **타임스탬프 정렬 특성을 가진 `UUIDv7`을 선발급**해 B-Tree 순차 삽입으로 무작위 디스크 I/O를 차단했습니다.
-  - DB 작성 전부터 `X-Trace-Id`와 엔티티 ID를 추적 컨텍스트에 결합했습니다.
+<!-- TODO: AI 자동 분류 배지 및 [연결 N] 인라인 펼침 스크린샷/GIF 삽입 -->
+![자동 분류 및 연결 메모](./docs/images/related-memos.gif)
 
-#### 2) [분산 추적 / 가시성] 3-Tier 환경 `X-Trace-Id` 전파 & `AsyncLocalStorage` 무간섭 로깅
-- **문제**
-  - Vercel(프론트) ➔ Northflank(백엔드) ➔ Supabase(DB) 구간에서 비동기 작업이나 에러 발생 시 프론트 화면과 백엔드·SQL 로그를 연결하기 어렵습니다.
-- **해결**
-  - HTTP 요청 인입 시 W3C 32자리 Hex `X-Trace-Id`를 검증/발급해 `AsyncLocalStorage`에 바인딩했습니다.
-  - `@LogTrace()` AOP 데코레이터 · Drizzle 커스텀 SQL 로거 · `Sentry` · 프론트 에러 모달까지 **단일 Trace ID로 1:1 매핑**했습니다.
-
-#### 3) [RAG / 검색 정확도] 한국어 단문 유사도 희석 & 복합어 서브쿼리 카테고리 매칭 누락
-- **문제**
-  - 긴 자연어 질문 시 수식어 잡음으로 단문 메모 코사인 유사도가 `0.65` 아래로 떨어집니다.
-  - `"일정 메모도 요약해줘"`처럼 서브쿼리가 복합어(`"일정 메모"`)로 분해될 때 단일 단어 카테고리(`"일정"`)가 누락되어 0건으로 폴백되는 이슈가 있었습니다.
-- **해결**
-  - 초경량 LLM 서브쿼리 분해(2~3개) + `batchEmbedContents` 일괄 임베딩 + **RRF(Reciprocal Rank Fusion) 빈도 가중치**로 앵커 메모를 승격했습니다.
-  - `SUBQUERY_VECTOR_THRESHOLD`를 `0.45`로 보정하고, [memo.repository.ts](apps/api/src/modules/memo/memo.repository.ts)에 `strpos(lower(queryText), lower(c.name)) > 0` 기반 `categoryMatchExpr`를 도입해 복합어 서브쿼리에서도 카테고리 매칭을 보장했습니다.
-
-#### 4) [크롤링 / 보안] OGP 중복 크롤링 부하 분산(`N:1` 캐시) & SSRF 방어
-- **문제**
-  - 동일 URL이 여러 메모에 반복 저장될 때마다 외부 사이트를 중복 크롤링하면 지연과 IP 차단 위험이 커지고, 악의적 내부망 URL 입력 시 SSRF 취약점이 발생할 수 있습니다.
-- **해결**
-  - `ogp_caches` 테이블을 `target_url` UNIQUE 기반 **N:1 공유 구조**(14일 TTL + 자정 만료 스케줄러)로 설계했습니다.
-  - 사설/루프백 IP · DNS Rebinding · HTTP 302 내부망 리다이렉트 · 2MB 초과 스트림을 차단하는 **SSRF 가드**를 구축했습니다.
-
-<br/>
+- **자동 카테고리 정리**: `@카테고리`를 쓰지 않고 그냥 적으면 AI가 내용을 분석해 적절한 카테고리를 자동으로 달아줍니다. (`분류 중` 표시 후 자동 반영)
+- **연결된 메모 펼쳐보기**: 메모 하단의 `[연결 N]` 버튼을 누르면 피드를 벗어나지 않고 바로 아래에 관련된 과거 메모들이 펼쳐집니다. 펼쳐진 메모를 누르면 해당 위치로 바로 이동합니다.
 
 ---
 
-## 5. AI 프로덕트 빌더의 차별점: AI 오케스트레이션 거버넌스
+### 3. 하이브리드 검색 & AI 답변 브리핑
 
-단순히 거대 프롬프트에 전체 구현을 맡기는 바이브 코딩에서 발생하는 **컨텍스트 휘발(Context Drift)**, **환각**, **코드 회귀(Regression)** 를 통제하기 위해, **단위 분할 구현 + 다중 AI 교차 리뷰 파이프라인**을 구축해 운영했습니다.
+<!-- TODO: 검색 결과 및 AI 답변 브리핑 화면 스크린샷 삽입 -->
+![하이브리드 검색 및 AI 답변](./docs/images/search-ai-briefing.png)
 
-<br/>
-
-- **거대 명세 일괄 투입 배제 & 단위별 분할 구현**
-  - 전체 명세를 한 번에 밀어 넣지 않고, [마스터 실행 플랜 및 진행도 체크리스트](Ideamory_개발_실행_플랜_및_진행도_체크리스트.md)를 따라 전체 공정을 작은 실행 단위(`0-1` ~ `6-2`)로 분할했습니다.
-  - 각 단위를 **독립된 컨텍스트**에서 설계·구현·검증함으로써 코드 비대화와 회귀를 차단했습니다.
-
-- **아키텍트(Gemini NotebookLM)와 작업자(Coding Agent) 역할 분리**
-  - 아키텍트는 코드를 직접 작성하지 않고 DTO 스키마, DDL, 산식, FSD 계층 규칙 등 **단일 진실 공급원(SSOT) 명세**만 제공합니다.
-  - 작업자가 구현 후 검증 게이트(`lint` / `typecheck` / 테스트 / 모바일 뷰포트 QA)를 통과해야만 다음 단계로 전진했습니다.
-
-- **PR 교차 리뷰 루프 (Dual-Agent Review Gate)**
-  - `develop ➔ main` PR 생성 시 **별도 AI 리뷰어가 PR 본문과 `git diff`를 교차 검수**하여 Edge Case·보안·계층 분리 코멘트를 생성합니다.
-  - 수정 브랜치 반영 및 재검증을 거쳐 **추가 리뷰 코멘트가 0건이 될 때까지 반복**한 뒤에만 `main`에 머지했습니다.
-
-- **일일 작업 로그 기반 연속성 유지**
-  - [`.agent/logs/`](.agent/logs)에 일자별(`2026-11-10` ~ `2026-11-26`) 변경 파일, 트러블슈팅 의사결정, 검증 커맨드 이력을 누적 기록해 세션이 전환되어도 아키텍처 맥락을 100% 유지했습니다.
-
-<br/>
+- **검색 모드**: 입력한 단어가 포함된 메모를 최상단에 먼저 보여주고, 단어가 정확히 일치하지 않더라도 문맥이 비슷한 메모를 `관련된 메모 (관련도 N%)`로 이어서 찾아줍니다.
+- **AI 모드**: *"이번 주에 내가 정리한 프로젝트 아이디어 요약해 줘"*처럼 질문하면 내 메모들을 바탕으로 핵심 결론과 요약 브리핑, 근거 메모를 한 화면에 정리해 줍니다.
 
 ---
 
-## 6. 테스트 체계 및 품질 보증 (QA Summary)
+### 4. 메모 수정 · 카테고리 변경 · 새로고침 · 30일 휴지통
 
-| 계층 | 검증 범위 | 실행 커맨드 / 도구 | 결과 |
-| :--- | :--- | :--- | :--- |
-| **백엔드 단위 테스트** | 예외 필터, `AuthGuard`, CRUD·원자적 병합<br/>SSRF 방어, RAG RRF/인젝션 방어, MCP | `pnpm --filter @ideamory/api test` | **119 / 119 PASS** |
-| **프론트엔드 단위 테스트** | `useAiModeStore` Single-Briefing Replace<br/>안드로이드 Share Target & 뒤로가기 스택 | `node --test`<br/>(`ai-mode.test.ts`, `android-bridge-back.test.ts`) | **9 / 9 PASS** |
-| **정적 분석 · 빌드** | 모노레포 타입체크, ESLint<br/>Next.js 프로덕션/Capacitor Export, Android APK `v1.1.0` | `pnpm turbo typecheck`<br/>`pnpm --filter @ideamory/web lint`<br/>`gradlew assembleDebug` | **에러 0건 PASS** |
-| **3중 교차 통합 테스트** | 프로덕션 Web(`390×844` 모바일 퍼스트) ↔ API ↔<br/>Supabase MCP `execute_sql` DB 교차 검증 | [Round 1](integration-tests/reports/round-1-report.md) · [Round 2](integration-tests/reports/round-2-report.md) · [Round 3](integration-tests/reports/round-3-report.md) | **Critical/Major 0건 PASS** |
+- **빠른 수정**: 메모 본문을 두 번 탭(더블클릭)하면 하단 입력창에 내용이 불러와져 바로 고칠 수 있습니다.
+- **통합 액션 시트**: 메모를 한 번 탭(클릭)하거나 길게 누르면 **작성 일시 확인 · 수정 · 복사 · 카테고리 변경 · 휴지통으로 삭제**를 한 번에 처리할 수 있는 액션 시트가 열립니다.
+- **당겨서 새로고침**: 피드 최상단에서 아래로 당겼다가 놓으면 최신 메모와 카테고리 목록을 즉시 새로고침합니다.
+- **유사 카테고리 병합**: 비슷한 주제의 카테고리가 쌓이면 서랍(드로어) 하단에 합치기 제안 카드가 나타납니다. `[합치기]`를 누르면 깔끔하게 하나로 통합됩니다.
+- **30일 휴지통**: 삭제한 메모는 휴지통에 30일간 보관되며 언제든 원클릭으로 복구할 수 있습니다. (30일이 지난 메모는 자동으로 영구 삭제됩니다.)
+
+---
+
+### 5. 지식망 모드 (Knowledge Graph)
+
+<!-- TODO: 지식망 모드 가로 화면 및 미니맵 GIF 삽입 -->
+![지식망 모드 데모](./docs/images/knowledge-graph.gif)
+
+서랍(드로어) 하단의 `[지식망]` 버튼을 누르면 흩어진 메모들이 서로 어떻게 연결되어 있는지 한눈에 볼 수 있습니다.
+
+- 우측 상단 **`연결도` 슬라이더**(`0.60 ~ 0.85`)로 느슨한 연결부터 촘촘한 연결까지 자유롭게 조절할 수 있습니다.
+- 우측 상단 **미니맵**으로 전체 지도를 이동하거나 더블클릭으로 화면을 초기화할 수 있습니다.
+- 노드를 누르면 직접 연결된 메모만 강조되며, 하단 카드를 통해 바로 수정하거나 관리할 수 있습니다.
+
+---
+
+## Windows 데스크톱 위젯 가이드
+
+Windows 앱은 작업 중 언제든 불러와 메모할 수 있는 위젯 형태로 동작합니다.
+
+| 기능 | 설명 |
+| :--- | :--- |
+| **글로벌 단축키** | 다른 프로그램을 쓰는 중에도 **`Alt + Shift + I`**를 누르면 창이 즉시 열리고 입력창에 포커스가 잡힙니다. (다시 누르면 숨김) |
+| **항상 위에 고정 (`📌`)** | 상단 타이틀바의 고정 버튼을 누르면 다른 창 위에 항상 떠 있습니다. |
+| **포커스 이탈 시 반투명** | 다른 창을 클릭하면 위젯이 반투명해져 뒤쪽 화면을 가리지 않으며, 마우스를 올리면 다시 선명해집니다. |
+| **지식망 자동 가로 전환** | 평소에는 세로형 위젯(`400×760`)으로 쓰다가, 지식망 모드로 전환하면 보기 편한 가로형(`760×560`)으로 자동 확장됩니다. |
+| **트레이 전용 상주 (작업 표시줄 미노출)** | 작업 표시줄에는 뜨지 않으며, 우측 상단 `×` 버튼을 눌러도 꺼지지 않고 시스템 트레이에 대기합니다. 완전 종료는 트레이 아이콘 우클릭 메뉴의 `[종료]`를 이용하세요. |
+| **클립보드 URL 자동 감지** | 링크를 복사한 뒤 창을 활성화하면 입력창 위에 `링크 붙여넣기` 칩이 바로 뜹니다. |
+
+> **데스크톱 전용 설정**: `[설정]` ➔ `[데스크톱 앱 설정]`에서 **Windows 시작 시 자동 실행**, **글로벌 단축키 변경**, **포커스 이탈 시 반투명 여부**를 원하는 대로 바꿀 수 있습니다.
+
+---
+
+## 계정 · 백업 · 확장 설정
+
+서랍 하단의 `[설정]`에서 아래 기능을 관리할 수 있습니다.
+
+- **소셜 계정 연동**: 게스트 모드로 쌓아둔 메모를 그대로 유지한 채 **카카오 · Google · GitHub** 계정으로 1-Click 연동할 수 있습니다. (Windows 앱에서는 기본 브라우저에서 로그인 후 앱으로 자동 복귀합니다.)
+- **AI 에이전트 연동 (MCP 키 관리)**: 외부 AI 에이전트가 내 메모를 읽거나(`READ`) 쓸(`WRITE`) 수 있는 전용 API 키를 발급할 수 있으며, 쓰기 시 저장될 고정 카테고리를 지정할 수 있습니다.
+- **내 Gemini API 키 사용 (BYOK)**: 개인 Google Gemini API 키를 연결 테스트 후 등록하면 원하는 모델로 AI 분류와 답변을 실행할 수 있습니다. 키는 서버 DB에 저장되지 않고 내 기기에만 보관됩니다.
+
+---
+
+## 라이선스
+
+이 프로젝트는 [ISC License](./LICENSE)에 따라 배포됩니다.
