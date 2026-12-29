@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   MemoResponseDto,
   MergeSuggestionResponseDto,
@@ -71,6 +71,7 @@ import { TrashView } from "@/widgets/trash-view";
  */
 export default function HomePage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { isBootstrapped } = useGuestBootstrap();
   const showFeedbackToast = useFeedbackStore((s) => s.showToast);
 
@@ -868,6 +869,14 @@ export default function HomePage() {
                 openActionSheet({ memoId, initialTab: "actions" })
               }
               onJumpToMemo={handleJumpToMemoInFeed}
+              onRefresh={async () => {
+                await Promise.all([
+                  queryClient.invalidateQueries({ queryKey: queryKeys.memos.all }),
+                  queryClient.invalidateQueries({
+                    queryKey: queryKeys.categories.all,
+                  }),
+                ]);
+              }}
               onOpenLink={handleOpenLink}
             />
           )}
