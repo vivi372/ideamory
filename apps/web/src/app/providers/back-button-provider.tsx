@@ -9,6 +9,7 @@ import { useFeedbackStore } from "@/shared/lib/feedback/use-feedback";
 import {
   exitAndroidApp,
   isCapacitorNative,
+  isTauri,
   tryShowNativeExitToast,
 } from "@/shared/lib/native-bridge";
 import {
@@ -37,6 +38,9 @@ export function BackButtonProvider({ children }: BackButtonProviderProps) {
   const sentinelPushedRef = useRef(false);
 
   useEffect(() => {
+    if (isTauri()) {
+      return;
+    }
     const handleBackPress = (): boolean => {
       const authState = useAuthStore.getState();
       const viewState = useViewStore.getState();

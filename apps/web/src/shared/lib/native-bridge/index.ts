@@ -14,3 +14,26 @@ export {
   type ShareTargetPayload,
 } from "./android-bridge";
 export { useAndroidShareTarget } from "./use-android-share-target";
+export {
+  DEFAULT_DESKTOP_SHORTCUT,
+  getTauriAlwaysOnTop,
+  hideTauriToTray,
+  isTauri,
+  isTauriAutostartEnabled,
+  minimizeTauriWindow,
+  openExternalUrl,
+  readDesktopPreferences,
+  readTauriClipboardUrl,
+  registerTauriGlobalShortcut,
+  resizeTauriForViewMode,
+  setTauriAlwaysOnTop,
+  setTauriAutostartEnabled,
+  startTauriWindowDragging,
+  subscribeTauriDeepLink,
+  subscribeTauriEvent,
+  subscribeTauriFocusChange,
+  toggleTauriWindowVisibility,
+  unregisterTauriGlobalShortcut,
+  writeDesktopPreferences,
+  type DesktopAppPreferences,
+} from "./tauri-bridge";

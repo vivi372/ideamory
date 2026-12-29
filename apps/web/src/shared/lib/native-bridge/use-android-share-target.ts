@@ -9,6 +9,7 @@ import {
   parseShareTargetFromQuery,
   type ShareTargetPayload,
 } from "./android-bridge";
+import { isTauri } from "./tauri-bridge";
 
 /**
  * 외부 안드로이드 앱(브라우저, 유튜브, SNS 등)에서 '공유하기'로 전달된
@@ -29,6 +30,9 @@ export function useAndroidShareTarget(
   callbackRef.current = onShareReceived;
 
   useEffect(() => {
+    if (isTauri()) {
+      return;
+    }
     const emitIfPresent = (payload: ShareTargetPayload | null) => {
       if (!payload) {
         return;

@@ -36,7 +36,15 @@ import { useRestoreMemo, useSoftDeleteMemo } from "@/features/memo-trash";
 import { queryKeys } from "@/shared/api";
 import { STORAGE_KEYS } from "@/shared/config/storage-keys";
 import { useFeedbackStore } from "@/shared/lib/feedback/use-feedback";
-import { useAndroidShareTarget } from "@/shared/lib/native-bridge";
+import {
+  isTauri,
+  resizeTauriForViewMode,
+  useAndroidShareTarget,
+} from "@/shared/lib/native-bridge";
+import {
+  TAURI_CLIPBOARD_URL_EVENT,
+  TAURI_FOCUS_OMNIBAR_EVENT,
+} from "@/widgets/desktop-shell";
 import { triggerMechanicalTick } from "@/shared/lib/sound-tick";
 import { readClientStorage, writeClientStorage } from "@/shared/lib/storage";
 import { generateUuidV7 } from "@/shared/lib/uuid-v7";
@@ -268,6 +276,40 @@ export default function HomePage() {
     };
     window.addEventListener("focus", checkClipboard);
     return () => window.removeEventListener("focus", checkClipboard);
+  }, [omnibarMode, editingMemoId, setClipboardUrl]);
+
+  // Tauri 데스크톱 위젯: 지식망 자동 리사이징(760×560 ↔ 직전 세로 크기), 옴니바 자동 포커스 및 OS 클립보드 URL 감지
+  useEffect(() => {
+    if (!hydrated || !isTauri()) return;
+    void resizeTauriForViewMode(displayMode === "graph" && subScreen === null);
+  }, [displayMode, subScreen, hydrated]);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    const handleFocusOmnibar = () => {
+      window.setTimeout(() => {
+        omnibarInputRef.current?.focus();
+      }, 40);
+    };
+    const handleDesktopClipboardUrl = (event: Event) => {
+      if (omnibarMode !== "memo" || Boolean(editingMemoId)) return;
+      const url = (event as CustomEvent<string>).detail?.trim();
+      if (url && /^https?:\/\/[^\s]+$/i.test(url)) {
+        setClipboardUrl(url);
+      }
+    };
+    window.addEventListener(TAURI_FOCUS_OMNIBAR_EVENT, handleFocusOmnibar);
+    window.addEventListener(
+      TAURI_CLIPBOARD_URL_EVENT,
+      handleDesktopClipboardUrl
+    );
+    return () => {
+      window.removeEventListener(TAURI_FOCUS_OMNIBAR_EVENT, handleFocusOmnibar);
+      window.removeEventListener(
+        TAURI_CLIPBOARD_URL_EVENT,
+        handleDesktopClipboardUrl
+      );
+    };
   }, [omnibarMode, editingMemoId, setClipboardUrl]);
 
   // Drawer Swipe Hook
@@ -638,7 +680,7 @@ export default function HomePage() {
   const isSkeletonLoading = !isBootstrapped || timelineQuery.isLoading;
 
   return (
-    <div className="h-[100dvh] w-full bg-[#F7F3EC] overflow-hidden">
+    <div className="h-[var(--app-viewport-height,100dvh)] w-full bg-[#F7F3EC] overflow-hidden">
       <ConditionalSplash />
       <SocialLinkOverlay {...authOverlayProps} />
 

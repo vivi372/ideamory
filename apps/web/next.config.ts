@@ -38,7 +38,9 @@ function resolveAndroidApkVersion(): string {
 }
 
 const isCapacitorExport = process.env.CAPACITOR_EXPORT === "true";
-const DEFAULT_CAPACITOR_API_URL =
+const isTauriExport = process.env.TAURI_EXPORT === "true";
+const isStaticExport = isCapacitorExport || isTauriExport;
+const DEFAULT_STATIC_API_URL =
   "https://p01--ideamory--fyppwr9k8xfj.code.run";
 
 const nextConfig: NextConfig = {
@@ -48,15 +50,18 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_APK_VERSION:
       process.env.NEXT_PUBLIC_APK_VERSION ?? resolveAndroidApkVersion(),
-    // Capacitor 정적 앱 빌드 시 루트 .env.local(localhost:3001)이 번들에 박히지 않도록 운영 백엔드를 자동 지정
-    ...(isCapacitorExport
+    // 정적 앱(Capacitor/Tauri) 빌드 시 루트 .env.local(localhost:3001)이 번들에 박히지 않도록 운영 백엔드를 자동 지정
+    ...(isStaticExport
       ? {
           NEXT_PUBLIC_API_URL:
-            process.env.CAPACITOR_API_URL?.trim() || DEFAULT_CAPACITOR_API_URL,
+            (isTauriExport
+              ? process.env.TAURI_API_URL?.trim()
+              : process.env.CAPACITOR_API_URL?.trim()) ||
+            DEFAULT_STATIC_API_URL,
         }
       : {}),
   },
-  ...(isCapacitorExport
+  ...(isStaticExport
     ? {
         distDir: ".next-export",
         output: "export",
