@@ -18,7 +18,7 @@ export interface SlimHeaderProps {
   isMobileView: boolean;
   viewMode: "feed" | "graph";
   subScreen: ActiveSubScreen;
-  selectedCategory: string | null;
+  selectedCategoryName: string | null;
   displayedCount: number;
   trashedCount: number;
   hasMergeSuggestion: boolean;
@@ -27,19 +27,19 @@ export interface SlimHeaderProps {
   onClearCategory: () => void;
   onChangeThreshold: (value: number) => void;
   onBackSubScreen: () => void;
-  onEmptyTrash: () => void;
 }
 
 /**
  * 48px 슬림 상단 헤더 컴포넌트입니다.
- * 기본 피드/지식망에서는 `[☰]`(모바일)·필터명·건수(및 지식망 연결도 슬라이더)를,
+ * 스펙 교정에 따라 휴지통 화면에서 `[휴지통 비우기]` 버튼은 제공하지 않으며,
+ * 기본 피드/지식망에서는 `[☰]`(모바일)·필터명·건수·연결도 슬라이더를,
  * 서브스크린 진입 시에는 `[←]` 포커스 헤더를 렌더링합니다.
  */
 export function SlimHeader({
   isMobileView,
   viewMode,
   subScreen,
-  selectedCategory,
+  selectedCategoryName,
   displayedCount,
   trashedCount,
   hasMergeSuggestion,
@@ -48,7 +48,6 @@ export function SlimHeader({
   onClearCategory,
   onChangeThreshold,
   onBackSubScreen,
-  onEmptyTrash,
 }: SlimHeaderProps) {
   const subScreenTitle =
     subScreen === "search"
@@ -94,16 +93,6 @@ export function SlimHeader({
                 )}
               </div>
             </div>
-
-            {subScreen === "trash" && trashedCount > 0 && (
-              <button
-                type="button"
-                onClick={onEmptyTrash}
-                className="text-[12px] font-medium text-[#B54A3E] px-2.5 py-1 rounded-full bg-[#B54A3E]/10 hover:bg-[#B54A3E]/15 transition-colors"
-              >
-                휴지통 비우기
-              </button>
-            )}
           </div>
         ) : (
           <div className="flex items-center justify-between w-full gap-2">
@@ -123,7 +112,7 @@ export function SlimHeader({
               )}
               <div className="flex items-baseline gap-1.5 min-w-0">
                 <h1 className="font-editorial text-[16px] leading-none font-semibold tracking-[-0.02em] text-[#2E2620] truncate">
-                  {selectedCategory || "전체"}
+                  {selectedCategoryName || "전체"}
                 </h1>
                 <span className="text-[11.5px] leading-none font-medium text-[#2E2620]/45 tabular-nums shrink-0">
                   {formatCount(displayedCount)}
@@ -153,7 +142,7 @@ export function SlimHeader({
                   {graphThreshold.toFixed(2)}
                 </span>
               </div>
-            ) : selectedCategory ? (
+            ) : selectedCategoryName ? (
               <button
                 type="button"
                 onClick={onClearCategory}

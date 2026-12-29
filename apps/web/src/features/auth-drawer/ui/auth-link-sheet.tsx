@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import { Check, X } from "lucide-react";
-import type { MockAuthProvider } from "@/shared/api/mock";
+import type { SocialProvider } from "../model/auth-store";
 
 const ICON_STROKE = 1.25;
 
 export interface AuthLinkSheetProps {
   isMobileView: boolean;
-  authProvider: MockAuthProvider;
+  isGuest: boolean;
+  authProvider: SocialProvider | null;
   onClose: () => void;
-  onSelectAuth: (provider: MockAuthProvider) => void;
+  onSelectAuth: (provider: SocialProvider) => void;
   onOpenTerms: () => void;
   onOpenPrivacy: () => void;
 }
@@ -21,6 +22,7 @@ export interface AuthLinkSheetProps {
  */
 export function AuthLinkSheet({
   isMobileView,
+  isGuest,
   authProvider,
   onClose,
   onSelectAuth,
@@ -91,7 +93,7 @@ export function AuthLinkSheet({
               />
             </svg>
             <span>카카오로 계속하기</span>
-            {authProvider === "kakao" && (
+            {!isGuest && authProvider === "kakao" && (
               <span className="absolute right-3.5 inline-flex items-center gap-1 text-[11px] font-semibold text-black/70">
                 <Check className="w-3.5 h-3.5" strokeWidth={2} />
                 연동됨
@@ -128,7 +130,7 @@ export function AuthLinkSheet({
               />
             </svg>
             <span>Google로 계속하기</span>
-            {authProvider === "google" && (
+            {!isGuest && authProvider === "google" && (
               <span className="absolute right-3.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#437273]">
                 <Check className="w-3.5 h-3.5" strokeWidth={2} />
                 연동됨
@@ -155,7 +157,7 @@ export function AuthLinkSheet({
               />
             </svg>
             <span>GitHub로 계속하기</span>
-            {authProvider === "github" && (
+            {!isGuest && authProvider === "github" && (
               <span className="absolute right-3.5 inline-flex items-center gap-1 text-[11px] font-semibold text-white/80">
                 <Check className="w-3.5 h-3.5" strokeWidth={2} />
                 연동됨
@@ -163,18 +165,6 @@ export function AuthLinkSheet({
             )}
           </button>
         </div>
-
-        {authProvider !== "guest" && (
-          <div className="text-center">
-            <button
-              type="button"
-              onClick={() => onSelectAuth("guest")}
-              className="text-[12px] font-medium text-[#2E2620]/55 hover:text-[#B54A3E] underline underline-offset-2 transition-colors"
-            >
-              연동 해제 (게스트 모드)
-            </button>
-          </div>
-        )}
 
         <div className="pt-2.5 border-t border-[#2E2620]/[0.07] flex items-center justify-center gap-4 text-[11.5px] text-[#2E2620]/50">
           <button

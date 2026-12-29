@@ -1,71 +1,83 @@
 "use client";
 
-import { useMemo } from "react";
 import { MoreHorizontal, Pencil, X } from "lucide-react";
-import {
-  buildMockGraphData,
-  type MemoItem,
-  type RelationEdge,
-} from "@/entities/memo";
+import type { MemoResponseDto } from "@ideamory/api-spec";
+import { useKnowledgeGraphData } from "../model/use-knowledge-graph-data";
 import { KnowledgeGraphCanvas } from "./knowledge-graph-canvas";
 
 const ICON_STROKE = 1.25;
 
-export interface MockKnowledgeGraphViewProps {
+export interface EditorialKnowledgeGraphViewProps {
   isMobileView: boolean;
-  memos: MemoItem[];
-  edges: RelationEdge[];
+  enabled: boolean;
   threshold: number;
-  revealed: boolean;
+  categoryId: string | null;
   focusedId: string | null;
   hasOmnibarPill: boolean;
   onFocusNode: (memoId: string) => void;
   onClearFocus: () => void;
-  onEditMemo: (memo: MemoItem) => void;
+  onEditMemo: (memo: MemoResponseDto) => void;
   onOpenActions: (memoId: string) => void;
 }
 
 /**
- * `react-force-graph-2d` Canvas + 인터랙티브 미니맵 + 하단 상세 카드가 결합된
- * 1단계 Mock 단독 실행용 지식망 뷰 위젯입니다.
+ * 실제 백엔드 REST API(`useKnowledgeGraphData`)와 연동된
+ * V32 에디토리얼 톤앤매너 지식망 뷰 위젯입니다.
+ * 드로어의 카테고리 필터(`categoryId`)가 피드 모드와 동일하게 연동되며,
+ * `react-force-graph-2d` Canvas + 인터랙티브 미니맵 + 하단 상세 카드를 렌더링합니다.
  */
-export function MockKnowledgeGraphView({
+export function EditorialKnowledgeGraphView({
   isMobileView,
-  memos,
-  edges,
+  enabled,
   threshold,
-  revealed,
+  categoryId,
   focusedId,
   hasOmnibarPill,
   onFocusNode,
   onClearFocus,
   onEditMemo,
   onOpenActions,
-}: MockKnowledgeGraphViewProps) {
-  const graphData = useMemo(
-    () => buildMockGraphData(memos, edges, threshold),
-    [memos, edges, threshold],
-  );
+}: EditorialKnowledgeGraphViewProps) {
+  const { graphData, memoById, isLoading } = useKnowledgeGraphData({
+    enabled,
+    threshold,
+    categoryId,
+  });
 
-  const focusedMemo = focusedId
-    ? memos.find((m) => m.id === focusedId) || null
-    : null;
+  const focusedMemo = focusedId ? memoById.get(focusedId) ?? null : null;
 
   return (
     <div
       data-no-swipe="true"
-      className={`relative flex-1 w-full bg-[#F7F3EC] overflow-hidden select-none transition-opacity duration-500 ${
-        revealed ? "opacity-100" : "opacity-0"
-      }`}
+      className="relative flex-1 w-full bg-[#F7F3EC] overflow-hidden select-none"
     >
-      <KnowledgeGraphCanvas
-        graphData={graphData}
-        focusedNodeId={focusedId}
-        onFocusNode={onFocusNode}
-        onClearFocus={onClearFocus}
-      />
+      {isLoading ? (
+        <div className="w-full h-full flex items-center justify-center">
+          <div className="tactile-card rounded-2xl px-6 py-4 flex flex-col items-center gap-3 min-w-[200px]">
+            <div className="flex items-center gap-1.5 h-4">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#2E2620] ink-dot-1" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#437273] ink-dot-2" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#2E2620] ink-dot-3" />
+            </div>
+            <span className="text-[12.5px] font-medium text-[#2E2620]/80">
+              메모 연결망 그리는 중...
+            </span>
+          </div>
+        </div>
+      ) : graphData.nodes.length === 0 ? (
+        <div className="w-full h-full flex items-center justify-center text-[13.5px] text-[#2E2620]/45">
+          연결망에 표시할 메모가 없습니다.
+        </div>
+      ) : (
+        <KnowledgeGraphCanvas
+          graphData={graphData}
+          focusedNodeId={focusedId}
+          onFocusNode={onFocusNode}
+          onClearFocus={onClearFocus}
+        />
+      )}
 
-      {/* Compact Node Detail Card (Glides above Omnibar / Clipboard Pill smoothly) */}
+      {/* Compact Node Detail Card */}
       {focusedMemo && (
         <div
           onClick={(e) => e.stopPropagation()}

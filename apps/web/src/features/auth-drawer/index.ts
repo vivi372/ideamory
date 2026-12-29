@@ -19,7 +19,6 @@ export {
   type LegalDocumentType,
   type SocialProvider,
 } from "./model/auth-store";
-export * from "./api/mock-auth.api";
 export * from "./ui/auth-link-sheet";
 export * from "./ui/guest-reset-modal";
 export * from "./ui/legal-overlay-view";

@@ -1,2 +1,2 @@
 export { KnowledgeGraphView } from "./ui/knowledge-graph-view";
-export { MockKnowledgeGraphView } from "./ui/mock-knowledge-graph-view";
+export { EditorialKnowledgeGraphView } from "./ui/editorial-knowledge-graph-view";

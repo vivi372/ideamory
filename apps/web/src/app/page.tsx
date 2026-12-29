@@ -2,70 +2,101 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { buildActiveCategories } from "@/entities/category";
-import type { MemoItem } from "@/entities/memo";
+import { useQuery } from "@tanstack/react-query";
+import type {
+  MemoResponseDto,
+  MergeSuggestionResponseDto,
+} from "@ideamory/api-spec";
+import { fetchMemosApi } from "@/entities/memo";
 import {
   AuthLinkSheet,
   GuestResetModal,
   LegalOverlayView,
-  resetMockGuestData,
-  setMockAuthProvider,
+  SocialLinkOverlay,
+  useAuthDrawer,
+  useGuestBootstrap,
   useMockDrawerSwipe,
 } from "@/features/auth-drawer";
 import {
-  dismissMockMergeSuggestion,
-  mergeMockCategory,
+  fetchMergeSuggestionsListApi,
+  useMergeCategory,
 } from "@/features/category-merge";
+import { useAssignCategory } from "@/features/category-picker";
 import {
   MemoActionSheet,
   useActionSheetStore,
 } from "@/features/memo-actions";
 import {
-  assignMockMemoCategory,
-  createMockMemo,
-  emptyMockTrash,
-  permanentDeleteMockMemo,
-  restoreMockMemo,
-  softDeleteMockMemo,
-  updateMockMemoContent,
+  useCreateMemo,
   useOmnibarStore,
   type OmnibarMode,
 } from "@/features/memo-capture";
-import {
-  runMockHybridSearch,
-  useMockSearchStore,
-} from "@/features/memo-search";
-import { useMockDbStore } from "@/shared/api/mock";
+import { useUpdateMemo } from "@/features/memo-edit";
+import { useAiSearch, useHybridSearch } from "@/features/memo-search";
+import { useRestoreMemo, useSoftDeleteMemo } from "@/features/memo-trash";
+import { queryKeys } from "@/shared/api";
 import { STORAGE_KEYS } from "@/shared/config/storage-keys";
+import { useFeedbackStore } from "@/shared/lib/feedback/use-feedback";
+import { useAndroidShareTarget } from "@/shared/lib/native-bridge";
 import { triggerMechanicalTick } from "@/shared/lib/sound-tick";
 import { readClientStorage, writeClientStorage } from "@/shared/lib/storage";
+import { generateUuidV7 } from "@/shared/lib/uuid-v7";
+import { useAiModeStore } from "@/shared/model/ai-mode-store";
+import { useViewStore } from "@/shared/model/view-store";
 import { PaperLoadingOverlay } from "@/shared/ui/paper-loading-overlay";
-import { MockKnowledgeGraphView } from "@/widgets/knowledge-graph";
-import { FeedWorkspaceView } from "@/widgets/memo-timeline";
+import { EditorialKnowledgeGraphView } from "@/widgets/knowledge-graph";
+import {
+  FeedWorkspaceView,
+  useTimelineMemos,
+} from "@/widgets/memo-timeline";
 import {
   NavigationDrawerContent,
   type FlyingChipState,
 } from "@/widgets/navigation-drawer";
 import { SettingsView } from "@/widgets/settings-view";
 import { SlimHeader, type ActiveSubScreen } from "@/widgets/slim-header";
+import { ConditionalSplash } from "@/widgets/splash-screen";
 import { ThumbOmnibar } from "@/widgets/thumb-omnibar";
 import { TrashView } from "@/widgets/trash-view";
 
 /**
  * Ideamory 메인 피드·지식망·서브스크린 Composition Root 페이지입니다.
- * 1단계 Mock 단독 실행 환경으로 백엔드 REST API 없이 인메모리 시드 데이터와
- * Mock 어댑터(`features/<feature>/api/`)만으로 전체 인터랙션을 구동합니다.
+ * 2단계 실연동으로 모든 데이터 조회/변경은 TanStack Query v5 + `/api/v1/*` REST API 및
+ * 안드로이드 네이티브 브릿지(Share Intent, 뒤로가기 스택)와 연동됩니다.
  */
 export default function HomePage() {
   const router = useRouter();
+  const { isBootstrapped } = useGuestBootstrap();
+  const showFeedbackToast = useFeedbackStore((s) => s.showToast);
 
-  // Core Mock Data (Zustand 인메모리 저장소 구독)
-  const memos = useMockDbStore((s) => s.memos);
-  const edges = useMockDbStore((s) => s.edges);
-  const authProvider = useMockDbStore((s) => s.authProvider);
-  const mergeDismissed = useMockDbStore((s) => s.mergeDismissed);
+  // Auth, Categories & Merge Suggestions (Real API)
+  const {
+    socialProvider,
+    isGuest,
+    categories,
+    totalMemoCount,
+    handleResetGuestData,
+    handleDeleteAccount,
+    handleSocialLogin,
+    isLinkingSocial,
+    isResettingGuest,
+    isDeletingAccount,
+  } = useAuthDrawer();
 
-  // Omnibar Store
+  const mergeSuggestionsQuery = useQuery({
+    queryKey: queryKeys.categories.mergeSuggestions(),
+    queryFn: fetchMergeSuggestionsListApi,
+    enabled: isBootstrapped,
+  });
+  const mergeSuggestions = mergeSuggestionsQuery.data ?? [];
+
+  // Global View & Omnibar Stores
+  const selectedCategoryId = useViewStore((s) => s.selectedCategoryId);
+  const setSelectedCategory = useViewStore((s) => s.setSelectedCategory);
+  const setViewStoreMode = useViewStore((s) => s.setViewMode);
+  const setSearchQuery = useViewStore((s) => s.setSearchQuery);
+  const clearSearch = useViewStore((s) => s.clearSearch);
+
   const omnibarMode = useOmnibarStore((s) => s.mode);
   const drafts = useOmnibarStore((s) => s.drafts);
   const editingMemoId = useOmnibarStore((s) => s.editingMemoId);
@@ -73,35 +104,41 @@ export default function HomePage() {
   const clipboardUrl = useOmnibarStore((s) => s.clipboardUrl);
   const setOmnibarMode = useOmnibarStore((s) => s.setMode);
   const setDraft = useOmnibarStore((s) => s.setDraft);
+  const setClipboardUrl = useOmnibarStore((s) => s.setClipboardUrl);
   const startEdit = useOmnibarStore((s) => s.startEdit);
   const setEditDraft = useOmnibarStore((s) => s.setEditDraft);
   const cancelEdit = useOmnibarStore((s) => s.cancelEdit);
   const pasteClipboardUrl = useOmnibarStore((s) => s.pasteClipboardUrl);
   const dismissClipboardUrl = useOmnibarStore((s) => s.dismissClipboardUrl);
 
-  // Action Sheet Store
   const actionSheetState = useActionSheetStore((s) => s.target);
   const openActionSheet = useActionSheetStore((s) => s.openSheet);
   const closeActionSheet = useActionSheetStore((s) => s.closeSheet);
 
-  // Search & AI Briefing Store
-  const executedSearchQuery = useMockSearchStore((s) => s.executedQuery);
-  const aiLoading = useMockSearchStore((s) => s.aiLoading);
-  const aiBriefing = useMockSearchStore((s) => s.aiBriefing);
-  const executeSearch = useMockSearchStore((s) => s.executeSearch);
-  const executeAiQuery = useMockSearchStore((s) => s.executeAiQuery);
+  // AI Search & Hybrid Search (Real API)
+  const isAiSearching = useAiModeStore((s) => s.isSearching);
+  const aiBriefing = useAiModeStore((s) => s.briefingResult);
+  const activeAiQuery = useAiModeStore((s) => s.activeQuery);
+  const setAiModeFlag = useAiModeStore((s) => s.setAiMode);
+  const resetAiSearch = useAiModeStore((s) => s.resetAiSearch);
+  const { askAi, cancelAiSearch } = useAiSearch();
+  const hybridSearch = useHybridSearch({ enabled: isBootstrapped });
+
+  // Mutations (Optimistic UI)
+  const createMemoMutation = useCreateMemo();
+  const updateMemoMutation = useUpdateMemo();
+  const softDeleteMutation = useSoftDeleteMemo();
+  const restoreMemoMutation = useRestoreMemo();
+  const assignCategoryMutation = useAssignCategory();
+  const { mergeCategories, dismissSuggestion } = useMergeCategory();
 
   // Responsive Viewport & Navigation State
   const [isMobileView, setIsMobileView] = useState<boolean>(true);
-  const [viewMode, setViewMode] = useState<"feed" | "graph">("feed");
+  const [displayMode, setDisplayMode] = useState<"feed" | "graph">("feed");
   const [graphThreshold, setGraphThreshold] = useState<number>(0.75);
   const [hydrated, setHydrated] = useState<boolean>(false);
 
   const [subScreen, setSubScreen] = useState<ActiveSubScreen>(null);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-
-  // 3-Tier Loading States
-  const isSkeletonLoading = !hydrated;
   const [paperLoadingLabel, setPaperLoadingLabel] = useState<string | null>(
     null,
   );
@@ -109,8 +146,10 @@ export default function HomePage() {
   // Category Merge Animation States (되돌리기 UI 없음)
   const [isMerging, setIsMerging] = useState<boolean>(false);
   const [flyingChip, setFlyingChip] = useState<FlyingChipState | null>(null);
-  const [poppedCategory, setPoppedCategory] = useState<string | null>(null);
-  const [rollingCategory, setRollingCategory] = useState<string | null>(null);
+  const [poppedCategoryId, setPoppedCategoryId] = useState<string | null>(null);
+  const [rollingCategoryId, setRollingCategoryId] = useState<string | null>(
+    null,
+  );
 
   // Feed Interactions & Related Jump Focus
   const [expandedRelatedIds, setExpandedRelatedIds] = useState<
@@ -123,27 +162,55 @@ export default function HomePage() {
   const focusTimerRef = useRef<number | null>(null);
 
   // Knowledge Graph Focus
-  const [graphRevealed, setGraphRevealed] = useState<boolean>(true);
   const [graphFocusedId, setGraphFocusedId] = useState<string | null>(null);
 
-  // Modals & Toast
+  // Modals
   const [showAuthLinkSheet, setShowAuthLinkSheet] = useState<boolean>(false);
   const [showGuestResetConfirm, setShowGuestResetConfirm] =
     useState<boolean>(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const omnibarInputRef = useRef<HTMLTextAreaElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const appFrameRef = useRef<HTMLDivElement | null>(null);
   const drawerCloseTimerRef = useRef<number | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
   const lastBackPressRef = useRef<number>(0);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 2800);
-  }, []);
+  const showToast = useCallback(
+    (msg: string) => {
+      showFeedbackToast("info", msg, 2800);
+    },
+    [showFeedbackToast],
+  );
+
+  // Timeline & Trash Queries (Real API)
+  const timelineQuery = useTimelineMemos({ enabled: isBootstrapped });
+  const trashQuery = useQuery({
+    queryKey: queryKeys.memos.trash(),
+    queryFn: () => fetchMemosApi({ deleted: true }),
+    enabled: isBootstrapped,
+  });
+
+  const displayedMemos = useMemo(
+    () => (timelineQuery.data ?? []).filter((m) => !m.deletedAt),
+    [timelineQuery.data],
+  );
+  const trashedMemos = useMemo(
+    () => trashQuery.data ?? [],
+    [trashQuery.data],
+  );
+
+  // Android Share Intent 수신 시 하단 옴니바(메모 모드)에 0ms 자동 주입
+  useAndroidShareTarget(
+    useCallback(
+      (sharedText: string) => {
+        setSubScreen(null);
+        setOmnibarMode("memo");
+        setDraft("memo", sharedText);
+        window.setTimeout(() => omnibarInputRef.current?.focus(), 40);
+      },
+      [setOmnibarMode, setDraft],
+    ),
+  );
 
   // Client-only hydration for localStorage & responsive viewport
   useEffect(() => {
@@ -155,7 +222,7 @@ export default function HomePage() {
       STORAGE_KEYS.GRAPH_THRESHOLD,
       0.75,
     );
-    setViewMode(storedView);
+    setDisplayMode(storedView);
     setGraphThreshold(storedThreshold);
     setIsMobileView(window.innerWidth < 768);
     setHydrated(true);
@@ -174,13 +241,37 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!hydrated) return;
-    writeClientStorage(STORAGE_KEYS.VIEW_MODE, viewMode);
-  }, [viewMode, hydrated]);
+    writeClientStorage(STORAGE_KEYS.VIEW_MODE, displayMode);
+  }, [displayMode, hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
     writeClientStorage(STORAGE_KEYS.GRAPH_THRESHOLD, graphThreshold);
   }, [graphThreshold, hydrated]);
+
+  // Clipboard URL detector on window focus (메모 모드 & 비수정 상태)
+  useEffect(() => {
+    const checkClipboard = async () => {
+      if (
+        typeof navigator === "undefined" ||
+        !navigator.clipboard?.readText ||
+        omnibarMode !== "memo" ||
+        Boolean(editingMemoId)
+      ) {
+        return;
+      }
+      try {
+        const text = (await navigator.clipboard.readText()).trim();
+        if (/^https?:\/\/[^\s]+$/i.test(text)) {
+          setClipboardUrl(text);
+        }
+      } catch {
+        // 권한 미허용 시 무시
+      }
+    };
+    window.addEventListener("focus", checkClipboard);
+    return () => window.removeEventListener("focus", checkClipboard);
+  }, [omnibarMode, editingMemoId, setClipboardUrl]);
 
   // Drawer Swipe Hook
   const {
@@ -198,72 +289,39 @@ export default function HomePage() {
       Boolean(paperLoadingLabel) ||
       showGuestResetConfirm ||
       showAuthLinkSheet,
-    isGraphMode: viewMode === "graph" && subScreen === null,
+    isGraphMode: displayMode === "graph" && subScreen === null,
     appFrameRef,
   });
 
-  // Derived Selectors
-  const activeMemos = useMemo(
-    () => memos.filter((m) => m.deletedAt === null),
-    [memos],
-  );
-  const trashedMemos = useMemo(
-    () => memos.filter((m) => m.deletedAt !== null),
-    [memos],
-  );
-  const activeCategories = useMemo(
-    () => buildActiveCategories(activeMemos, mergeDismissed),
-    [activeMemos, mergeDismissed],
-  );
-
-  const hasMergeSuggestion = useMemo(
-    () =>
-      !mergeDismissed &&
-      activeCategories.some((c) => c.name === "코딩") &&
-      activeCategories.some((c) => c.name === "개발"),
-    [activeCategories, mergeDismissed],
-  );
-
+  // Reset selected category if it disappeared
   useEffect(() => {
     if (
-      selectedCategory &&
-      !activeCategories.some((c) => c.name === selectedCategory)
+      selectedCategoryId &&
+      categories.length > 0 &&
+      !categories.some(
+        (c) => c.id === selectedCategoryId && (c.memoCount ?? 0) > 0,
+      )
     ) {
       setSelectedCategory(null);
     }
-  }, [activeCategories, selectedCategory]);
+  }, [categories, selectedCategoryId, setSelectedCategory]);
 
-  const displayedMemos = useMemo(() => {
-    if (!selectedCategory) return activeMemos;
-    return activeMemos.filter((m) => m.category === selectedCategory);
-  }, [activeMemos, selectedCategory]);
-
-  const getRelatedMemos = useCallback(
-    (memoId: string): MemoItem[] => {
-      const relatedIds = edges
-        .filter(
-          (e) =>
-            (e.source === memoId || e.target === memoId) && e.similarity >= 0.65,
-        )
-        .sort((a, b) => b.similarity - a.similarity)
-        .map((e) => (e.source === memoId ? e.target : e.source));
-      return relatedIds
-        .map((id) => activeMemos.find((m) => m.id === id))
-        .filter((m): m is MemoItem => Boolean(m))
-        .slice(0, 3);
-    },
-    [edges, activeMemos],
-  );
-
-  const searchResults = useMemo(
-    () => runMockHybridSearch(executedSearchQuery, activeMemos, edges),
-    [executedSearchQuery, activeMemos, edges],
-  );
+  const selectedCategoryName = useMemo(() => {
+    if (!selectedCategoryId) return null;
+    return (
+      categories.find((c) => c.id === selectedCategoryId)?.name ?? null
+    );
+  }, [categories, selectedCategoryId]);
 
   const currentInputValue = editingMemoId ? editDraft : drafts[omnibarMode];
-  const actionSheetMemo = actionSheetState
-    ? memos.find((m) => m.id === actionSheetState.memoId) || null
-    : null;
+  const actionSheetMemo = useMemo(() => {
+    if (!actionSheetState) return null;
+    return (
+      displayedMemos.find((m) => m.id === actionSheetState.memoId) ??
+      trashedMemos.find((m) => m.id === actionSheetState.memoId) ??
+      null
+    );
+  }, [actionSheetState, displayedMemos, trashedMemos]);
 
   // Android Back Stack & Keyboard Shortcuts
   const handleAndroidBack = useCallback(() => {
@@ -289,6 +347,7 @@ export default function HomePage() {
     }
     if (subScreen === "settings" || subScreen === "trash") {
       setSubScreen(null);
+      setViewStoreMode(selectedCategoryId ? "CATEGORY" : "ALL");
       return;
     }
     if (editingMemoId) {
@@ -296,11 +355,17 @@ export default function HomePage() {
       return;
     }
     if (subScreen === "search" || subScreen === "ai") {
+      if (subScreen === "ai") {
+        cancelAiSearch();
+        resetAiSearch();
+      } else {
+        clearSearch();
+      }
       setSubScreen(null);
       setOmnibarMode("memo");
       return;
     }
-    if (viewMode === "graph" && graphFocusedId) {
+    if (displayMode === "graph" && graphFocusedId) {
       setGraphFocusedId(null);
       return;
     }
@@ -308,7 +373,7 @@ export default function HomePage() {
     const now = Date.now();
     if (now - lastBackPressRef.current < 2000) {
       lastBackPressRef.current = 0;
-      showToast("앱이 종료됩니다.");
+      showToast("한 번 더 누르면 앱이 종료됩니다.");
     } else {
       lastBackPressRef.current = now;
       showToast("한 번 더 누르면 앱이 종료됩니다.");
@@ -322,10 +387,15 @@ export default function HomePage() {
     isMobileView,
     drawerProgressRef,
     updateDrawerProgress,
+    setViewStoreMode,
+    selectedCategoryId,
     editingMemoId,
     cancelEdit,
+    cancelAiSearch,
+    resetAiSearch,
+    clearSearch,
     setOmnibarMode,
-    viewMode,
+    displayMode,
     graphFocusedId,
     showToast,
   ]);
@@ -339,7 +409,7 @@ export default function HomePage() {
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (viewMode === "graph" && subScreen === null) {
+        if (displayMode === "graph" && subScreen === null) {
           omnibarInputRef.current?.focus();
           return;
         }
@@ -349,7 +419,7 @@ export default function HomePage() {
       }
       if (e.altKey && (e.key === "1" || e.key === "2" || e.key === "3")) {
         e.preventDefault();
-        if (viewMode === "graph" && subScreen === null) {
+        if (displayMode === "graph" && subScreen === null) {
           omnibarInputRef.current?.focus();
           return;
         }
@@ -362,51 +432,38 @@ export default function HomePage() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleAndroidBack, viewMode, subScreen, setOmnibarMode]);
+  }, [handleAndroidBack, displayMode, subScreen, setOmnibarMode]);
 
-  // Action Handlers
+  // View Switch Handlers
   const switchToGraphMode = () => {
     closeDrawer();
     setSubScreen(null);
     setOmnibarMode("memo");
-    setGraphRevealed(false);
     setGraphFocusedId(null);
     setPaperLoadingLabel("메모 연결망 그리는 중...");
     window.setTimeout(() => {
-      setViewMode("graph");
+      setDisplayMode("graph");
       setPaperLoadingLabel(null);
-      window.setTimeout(() => setGraphRevealed(true), 40);
-    }, 680);
+    }, 320);
   };
 
   const switchToFeedMode = () => {
     closeDrawer();
     setSubScreen(null);
-    setViewMode("feed");
+    setDisplayMode("feed");
   };
 
-  const handleConfirmGuestReset = () => {
+  const handleConfirmGuestReset = async () => {
     setShowGuestResetConfirm(false);
-    resetMockGuestData();
+    await handleResetGuestData();
     setSelectedCategory(null);
     cancelEdit();
     setGraphFocusedId(null);
     setSubScreen(null);
-    setViewMode("feed");
-    showToast("게스트 데이터가 초기화되었습니다.");
+    setDisplayMode("feed");
   };
 
-  const handleEmptyTrash = () => {
-    if (trashedMemos.length === 0) return;
-    setPaperLoadingLabel("휴지통 비우는 중...");
-    window.setTimeout(() => {
-      emptyMockTrash();
-      setPaperLoadingLabel(null);
-      showToast("휴지통을 모두 비웠습니다.");
-    }, 680);
-  };
-
-  const handleStartOmnibarEdit = (memo: MemoItem) => {
+  const handleStartOmnibarEdit = (memo: MemoResponseDto) => {
     startEdit(memo.id, memo.content);
     closeActionSheet();
     if (subScreen === "trash" || subScreen === "settings") {
@@ -421,21 +478,19 @@ export default function HomePage() {
     }, 40);
   };
 
-  const handleJumpToMemoInFeed = (memo: MemoItem) => {
-    if (selectedCategory && memo.category !== selectedCategory) {
-      setSelectedCategory(null);
-    }
+  const handleJumpToMemoInFeed = (memoId: string) => {
+    setSelectedCategory(null);
     setSubScreen(null);
-    setViewMode("feed");
-    setFocusedFeedMemoId(memo.id);
+    setDisplayMode("feed");
+    setFocusedFeedMemoId(memoId);
 
     if (focusTimerRef.current) window.clearTimeout(focusTimerRef.current);
     window.setTimeout(() => {
-      const targetEl = memoRowRefs.current[memo.id];
+      const targetEl = memoRowRefs.current[memoId];
       if (targetEl) {
         targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
       }
-    }, 60);
+    }, 80);
     focusTimerRef.current = window.setTimeout(() => {
       setFocusedFeedMemoId(null);
     }, 1700);
@@ -446,24 +501,33 @@ export default function HomePage() {
     if (!trimmed) return;
 
     if (editingMemoId) {
-      updateMockMemoContent(editingMemoId, trimmed);
+      updateMemoMutation.mutate({ id: editingMemoId, content: trimmed });
       cancelEdit();
       showToast("메모가 수정되었습니다.");
       return;
     }
 
     const effectiveMode: OmnibarMode =
-      viewMode === "graph" && subScreen === null ? "memo" : omnibarMode;
+      displayMode === "graph" && subScreen === null ? "memo" : omnibarMode;
 
     if (effectiveMode === "memo") {
-      createMockMemo(trimmed, selectedCategory);
+      const hasCategoryDirective = /^@[^\s]+\s+/.test(trimmed);
+      const rawContent =
+        !hasCategoryDirective && selectedCategoryName
+          ? `@${selectedCategoryName} ${trimmed}`
+          : trimmed;
+
+      createMemoMutation.mutate({
+        id: generateUuidV7(),
+        rawContent,
+      });
       setDraft("memo", "");
       if (subScreen !== null) setSubScreen(null);
       return;
     }
 
     if (effectiveMode === "search") {
-      executeSearch(trimmed);
+      setSearchQuery(trimmed);
       setSubScreen("search");
       return;
     }
@@ -471,27 +535,31 @@ export default function HomePage() {
     if (effectiveMode === "ai") {
       setDraft("ai", "");
       omnibarInputRef.current?.blur();
+      setAiModeFlag(true);
       setSubScreen("ai");
-      executeAiQuery(trimmed);
+      askAi(trimmed);
     }
   };
 
   const handleRunCategoryMerge = (
-    sourceName: string,
-    targetName: string,
+    suggestion: MergeSuggestionResponseDto,
     sourceEl: HTMLElement | null,
     targetEl: HTMLElement | null,
     containerEl: HTMLElement | null,
   ) => {
-    if (isMerging || sourceName === targetName) return;
+    if (isMerging || suggestion.sourceCategoryId === suggestion.targetCategoryId) {
+      return;
+    }
     setIsMerging(true);
 
     const sourceCount =
-      activeCategories.find((c) => c.name === sourceName)?.count || 0;
+      categories.find((c) => c.id === suggestion.sourceCategoryId)?.memoCount ??
+      0;
     const targetCount =
-      activeCategories.find((c) => c.name === targetName)?.count || 0;
+      categories.find((c) => c.id === suggestion.targetCategoryId)?.memoCount ??
+      0;
     const targetSelected =
-      selectedCategory === targetName && subScreen === null;
+      selectedCategoryId === suggestion.targetCategoryId && subScreen === null;
 
     if (sourceEl && targetEl && containerEl) {
       const cRect = containerEl.getBoundingClientRect();
@@ -499,11 +567,11 @@ export default function HomePage() {
       const tRect = targetEl.getBoundingClientRect();
 
       setFlyingChip({
-        sourceName,
-        targetName,
-        label: sourceName,
+        sourceId: suggestion.sourceCategoryId,
+        targetId: suggestion.targetCategoryId,
+        label: suggestion.sourceCategoryName,
         count: sourceCount,
-        targetLabel: targetName,
+        targetLabel: suggestion.targetCategoryName,
         targetCount,
         targetSelected,
         fromX: sRect.left - cRect.left,
@@ -526,19 +594,20 @@ export default function HomePage() {
 
     window.setTimeout(() => {
       setFlyingChip(null);
-      mergeMockCategory(sourceName, targetName);
-      if (selectedCategory === sourceName) {
-        setSelectedCategory(targetName);
-      }
-      setPoppedCategory(targetName);
-      setRollingCategory(targetName);
+      mergeCategories({
+        suggestionId: suggestion.id,
+        sourceCategoryId: suggestion.sourceCategoryId,
+        targetCategoryId: suggestion.targetCategoryId,
+        targetCategoryName: suggestion.targetCategoryName,
+      });
+      setPoppedCategoryId(suggestion.targetCategoryId);
+      setRollingCategoryId(suggestion.targetCategoryId);
       triggerMechanicalTick(audioCtxRef);
       setIsMerging(false);
-      showToast(`‘${sourceName}’을 ‘${targetName}’로 합쳤습니다.`);
 
       window.setTimeout(() => {
-        setPoppedCategory(null);
-        setRollingCategory(null);
+        setPoppedCategoryId(null);
+        setRollingCategoryId(null);
       }, 650);
     }, 900);
   };
@@ -551,11 +620,38 @@ export default function HomePage() {
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
+  const authOverlayProps = isLinkingSocial
+    ? {
+        open: true,
+        title: "소셜 계정 연동 중...",
+        description:
+          "메모 데이터를 안전하게 이관하고 있습니다.\n잠시만 기다려 주세요.",
+      }
+    : isDeletingAccount
+      ? {
+          open: true,
+          title: "회원탈퇴 처리 중...",
+          description:
+            "계정 및 모든 메모 데이터를 영구 삭제하고 있습니다.\n잠시만 기다려 주세요.",
+        }
+      : isResettingGuest
+        ? {
+            open: true,
+            title: "게스트 데이터 초기화 중...",
+            description:
+              "기존 메모를 정리하고 새 시작 화면을 준비하고 있습니다.",
+          }
+        : { open: false };
+
   const showOmnibar =
     subScreen === null || subScreen === "search" || subScreen === "ai";
+  const isSkeletonLoading = !isBootstrapped || timelineQuery.isLoading;
 
   return (
     <div className="h-[100dvh] w-full bg-[#F7F3EC] overflow-hidden">
+      <ConditionalSplash />
+      <SocialLinkOverlay {...authOverlayProps} />
+
       {/* Hidden SVG Gooey / Metaball Filter for Liquid Droplet Category Merge */}
       <svg
         width="0"
@@ -598,32 +694,33 @@ export default function HomePage() {
             <NavigationDrawerContent
               isMobile={false}
               onClose={closeDrawer}
-              viewMode={viewMode}
+              viewMode={displayMode}
               subScreen={subScreen}
-              activeCategories={activeCategories}
-              totalActiveCount={activeMemos.length}
-              selectedCategory={selectedCategory}
-              onSelectCategory={(cat) => {
-                setSelectedCategory(cat);
+              categories={categories}
+              totalActiveCount={totalMemoCount}
+              selectedCategoryId={selectedCategoryId}
+              onSelectCategory={(catId) => {
+                setSelectedCategory(catId);
                 if (subScreen !== null) setSubScreen(null);
               }}
-              hasMergeSuggestion={hasMergeSuggestion}
+              mergeSuggestions={mergeSuggestions}
               isMerging={isMerging}
               flyingChip={flyingChip}
-              poppedCategory={poppedCategory}
-              rollingCategory={rollingCategory}
+              poppedCategoryId={poppedCategoryId}
+              rollingCategoryId={rollingCategoryId}
               onRunMerge={handleRunCategoryMerge}
-              onDismissMerge={() => {
-                dismissMockMergeSuggestion();
-                showToast("병합 제안을 삭제했습니다.");
-              }}
+              onDismissMerge={(id) => dismissSuggestion(id)}
               onOpenGraph={switchToGraphMode}
               onOpenFeed={switchToFeedMode}
               onOpenAuthSheet={() => setShowAuthLinkSheet(true)}
-              onOpenTrash={() => setSubScreen("trash")}
+              onOpenTrash={() => {
+                setViewStoreMode("TRASH");
+                setSubScreen("trash");
+              }}
               onOpenSettings={() => setSubScreen("settings")}
               trashCount={trashedMemos.length}
-              authProvider={authProvider}
+              isGuest={isGuest}
+              authProvider={socialProvider}
             />
           </aside>
         )}
@@ -646,12 +743,12 @@ export default function HomePage() {
         >
           <SlimHeader
             isMobileView={isMobileView}
-            viewMode={viewMode}
+            viewMode={displayMode}
             subScreen={subScreen}
-            selectedCategory={selectedCategory}
+            selectedCategoryName={selectedCategoryName}
             displayedCount={displayedMemos.length}
             trashedCount={trashedMemos.length}
-            hasMergeSuggestion={hasMergeSuggestion}
+            hasMergeSuggestion={mergeSuggestions.length > 0}
             graphThreshold={graphThreshold}
             onOpenDrawer={openDrawer}
             onClearCategory={() => setSelectedCategory(null)}
@@ -659,20 +756,31 @@ export default function HomePage() {
             onBackSubScreen={() => {
               if (subScreen === "terms" || subScreen === "privacy") {
                 setSubScreen("settings");
-              } else {
+              } else if (subScreen === "ai") {
+                cancelAiSearch();
+                resetAiSearch();
                 setSubScreen(null);
                 setOmnibarMode("memo");
+              } else if (subScreen === "search") {
+                clearSearch();
+                setSubScreen(null);
+                setOmnibarMode("memo");
+              } else {
+                setViewStoreMode(selectedCategoryId ? "CATEGORY" : "ALL");
+                setSubScreen(null);
               }
             }}
-            onEmptyTrash={handleEmptyTrash}
           />
 
           {/* Main Content Area */}
           {subScreen === "settings" ? (
             <SettingsView
-              authProvider={authProvider}
+              isBootstrapped={isBootstrapped}
+              isGuest={isGuest}
+              authProvider={socialProvider}
               onOpenAuthSheet={() => setShowAuthLinkSheet(true)}
               onRequestGuestReset={() => setShowGuestResetConfirm(true)}
+              onRequestDeleteAccount={() => void handleDeleteAccount()}
               onOpenTerms={() => setSubScreen("terms")}
               onOpenPrivacy={() => setSubScreen("privacy")}
               onNavigateGuide={() => router.push("/guide")}
@@ -683,22 +791,15 @@ export default function HomePage() {
           ) : subScreen === "trash" ? (
             <TrashView
               trashedMemos={trashedMemos}
-              onRestore={(id) => {
-                restoreMockMemo(id);
-                showToast("메모를 복구했습니다.");
-              }}
-              onPermanentDelete={(id) => {
-                permanentDeleteMockMemo(id);
-                showToast("메모를 영구 삭제했습니다.");
-              }}
+              isLoading={trashQuery.isLoading}
+              onRestore={(id) => restoreMemoMutation.mutate(id)}
             />
-          ) : subScreen === null && viewMode === "graph" ? (
-            <MockKnowledgeGraphView
+          ) : subScreen === null && displayMode === "graph" ? (
+            <EditorialKnowledgeGraphView
               isMobileView={isMobileView}
-              memos={displayedMemos}
-              edges={edges}
+              enabled={isBootstrapped}
               threshold={graphThreshold}
-              revealed={graphRevealed}
+              categoryId={selectedCategoryId}
               focusedId={graphFocusedId}
               hasOmnibarPill={Boolean(editingMemoId) || Boolean(clipboardUrl)}
               onFocusNode={(memoId) => setGraphFocusedId(memoId)}
@@ -713,17 +814,17 @@ export default function HomePage() {
               isMobileView={isMobileView}
               subScreen={subScreen}
               isSkeletonLoading={isSkeletonLoading}
-              aiLoading={aiLoading}
+              isSearchLoading={hybridSearch.isLoading}
+              aiLoading={isAiSearching}
+              aiQuery={activeAiQuery}
               aiBriefing={aiBriefing}
-              executedSearchQuery={executedSearchQuery}
-              searchResults={searchResults}
+              executedSearchQuery={hybridSearch.searchQuery}
+              searchResults={hybridSearch.data ?? []}
               displayedMemos={displayedMemos}
-              activeMemos={activeMemos}
               expandedRelatedIds={expandedRelatedIds}
               editingMemoId={editingMemoId}
               focusedFeedMemoId={focusedFeedMemoId}
               memoRowRefs={memoRowRefs}
-              getRelatedMemos={getRelatedMemos}
               onToggleRelated={(memoId) =>
                 setExpandedRelatedIds((prev) => ({
                   ...prev,
@@ -745,7 +846,7 @@ export default function HomePage() {
               inputRef={omnibarInputRef}
               audioCtxRef={audioCtxRef}
               mode={omnibarMode}
-              memoOnly={viewMode === "graph" && subScreen === null}
+              memoOnly={displayMode === "graph" && subScreen === null}
               onModeChange={(nextMode) => setOmnibarMode(nextMode)}
               value={currentInputValue}
               drafts={drafts}
@@ -801,13 +902,13 @@ export default function HomePage() {
               <NavigationDrawerContent
                 isMobile={true}
                 onClose={closeDrawer}
-                viewMode={viewMode}
+                viewMode={displayMode}
                 subScreen={subScreen}
-                activeCategories={activeCategories}
-                totalActiveCount={activeMemos.length}
-                selectedCategory={selectedCategory}
-                onSelectCategory={(cat) => {
-                  setSelectedCategory(cat);
+                categories={categories}
+                totalActiveCount={totalMemoCount}
+                selectedCategoryId={selectedCategoryId}
+                onSelectCategory={(catId) => {
+                  setSelectedCategory(catId);
                   if (subScreen !== null) setSubScreen(null);
                   if (drawerCloseTimerRef.current) {
                     window.clearTimeout(drawerCloseTimerRef.current);
@@ -816,16 +917,13 @@ export default function HomePage() {
                     closeDrawer();
                   }, 260);
                 }}
-                hasMergeSuggestion={hasMergeSuggestion}
+                mergeSuggestions={mergeSuggestions}
                 isMerging={isMerging}
                 flyingChip={flyingChip}
-                poppedCategory={poppedCategory}
-                rollingCategory={rollingCategory}
+                poppedCategoryId={poppedCategoryId}
+                rollingCategoryId={rollingCategoryId}
                 onRunMerge={handleRunCategoryMerge}
-                onDismissMerge={() => {
-                  dismissMockMergeSuggestion();
-                  showToast("병합 제안을 삭제했습니다.");
-                }}
+                onDismissMerge={(id) => dismissSuggestion(id)}
                 onOpenGraph={switchToGraphMode}
                 onOpenFeed={switchToFeedMode}
                 onOpenAuthSheet={() => {
@@ -833,6 +931,7 @@ export default function HomePage() {
                   setShowAuthLinkSheet(true);
                 }}
                 onOpenTrash={() => {
+                  setViewStoreMode("TRASH");
                   setSubScreen("trash");
                   closeDrawer();
                 }}
@@ -841,7 +940,8 @@ export default function HomePage() {
                   closeDrawer();
                 }}
                 trashCount={trashedMemos.length}
-                authProvider={authProvider}
+                isGuest={isGuest}
+                authProvider={socialProvider}
               />
             </div>
           </>
@@ -851,20 +951,12 @@ export default function HomePage() {
         {showAuthLinkSheet && (
           <AuthLinkSheet
             isMobileView={isMobileView}
-            authProvider={authProvider}
+            isGuest={isGuest}
+            authProvider={socialProvider}
             onClose={() => setShowAuthLinkSheet(false)}
             onSelectAuth={(provider) => {
-              setMockAuthProvider(provider);
               setShowAuthLinkSheet(false);
-              showToast(
-                provider === "guest"
-                  ? "연동이 해제되어 게스트 모드로 전환되었습니다."
-                  : provider === "kakao"
-                    ? "카카오 계정으로 백업이 연결되었습니다."
-                    : provider === "google"
-                      ? "Google 계정으로 백업이 연결되었습니다."
-                      : "GitHub 계정으로 백업이 연결되었습니다.",
-              );
+              void handleSocialLogin(provider);
             }}
             onOpenTerms={() => {
               setShowAuthLinkSheet(false);
@@ -883,7 +975,7 @@ export default function HomePage() {
             isMobileView={isMobileView}
             memo={actionSheetMemo}
             initialTab={actionSheetState.initialTab}
-            categories={activeCategories.map((c) => c.name)}
+            categories={categories}
             onClose={closeActionSheet}
             onEdit={() => handleStartOmnibarEdit(actionSheetMemo)}
             onCopy={() => {
@@ -895,13 +987,19 @@ export default function HomePage() {
               closeActionSheet();
               showToast("메모 내용을 복사했습니다.");
             }}
-            onAssignCategory={(cat) => {
-              assignMockMemoCategory(actionSheetMemo.id, cat);
+            onAssignCategory={(targetCategory, isNew) => {
+              assignCategoryMutation.mutate({
+                memoId: actionSheetMemo.id,
+                targetCategory,
+                isNew,
+              });
               closeActionSheet();
-              showToast(`‘${cat}’ 카테고리로 변경했습니다.`);
             }}
             onDelete={() => {
-              softDeleteMockMemo(actionSheetMemo.id);
+              softDeleteMutation.mutate({
+                id: actionSheetMemo.id,
+                categoryId: actionSheetMemo.categoryId,
+              });
               if (editingMemoId === actionSheetMemo.id) {
                 cancelEdit();
               }
@@ -909,7 +1007,6 @@ export default function HomePage() {
                 setGraphFocusedId(null);
               }
               closeActionSheet();
-              showToast("메모가 휴지통으로 이동했습니다.");
             }}
           />
         )}
@@ -918,18 +1015,11 @@ export default function HomePage() {
         <GuestResetModal
           open={showGuestResetConfirm}
           onCancel={() => setShowGuestResetConfirm(false)}
-          onConfirm={handleConfirmGuestReset}
+          onConfirm={() => void handleConfirmGuestReset()}
         />
 
         {/* TIER 3: FLOATING PAPER LOADING OVERLAY */}
         <PaperLoadingOverlay label={paperLoadingLabel} />
-
-        {/* FLOATING TOAST */}
-        {toastMessage && (
-          <div className="absolute top-14 left-1/2 -translate-x-1/2 z-[65] px-4 py-2 rounded-full bg-[#2E2620] text-[#F7F3EC] text-[12px] font-medium whitespace-nowrap animate-pill-up">
-            {toastMessage}
-          </div>
-        )}
       </div>
     </div>
   );
