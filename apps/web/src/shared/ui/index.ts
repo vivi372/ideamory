@@ -4,3 +4,4 @@
  */
 export { FeedbackToastViewport } from "./toast/toast";
 export { FeedbackDialog } from "./dialog/dialog";
+export { IdeamoryWordmark } from "./ideamory-wordmark";
