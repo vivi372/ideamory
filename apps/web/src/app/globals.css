@@ -869,11 +869,11 @@ html, body { background: var(--bg); color: var(--text); }
    ========================================================================== */
 
 .font-editorial {
-  font-family: var(--font-editorial), "Hahmlet", Georgia, serif;
+  font-family: "Hahmlet", Georgia, serif;
 }
 
 .font-body {
-  font-family: var(--font-body), "IBM Plex Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: "IBM Plex Sans KR", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .tactile-card {
