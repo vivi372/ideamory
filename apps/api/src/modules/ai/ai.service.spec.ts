@@ -281,7 +281,7 @@ describe("AiService (문두 @지시어 파싱, Gemini 가변 분류 & 768차원 
     }
   });
 
-  it("시나리오 10: BYOK 커스텀 모델 우선 적용 및 임베딩 모델 text-embedding-004 고정, 로그 마스킹을 보장해야 한다", async () => {
+  it("시나리오 10: BYOK 커스텀 모델 우선 적용 및 임베딩 모델 gemini-embedding-2 고정, 로그 마스킹을 보장해야 한다", async () => {
     const { sanitizeForLog } = await import(
       "../../common/utils/log-sanitizer.util"
     );
@@ -319,7 +319,7 @@ describe("AiService (문두 @지시어 파싱, Gemini 가변 분류 & 768차원 
     await aiService.generateEmbedding("임베딩 테스트", {
       apiKey: "custom-key",
     });
-    assert.equal(usedEmbedModel, "text-embedding-004");
+    assert.equal(usedEmbedModel, "gemini-embedding-2");
   });
 });
 

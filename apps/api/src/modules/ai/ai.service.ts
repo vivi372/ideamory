@@ -30,7 +30,7 @@ const EXCLUDED_MODEL_KEYWORDS = [
  * 기존 768차원 벡터 DB(memos.embedding, categories.embedding) 및 HNSW 인덱스와의
  * 공간 정합성을 유지하기 위한 고정 임베딩 모델명
  */
-const FIXED_EMBEDDING_MODEL = "text-embedding-004";
+const FIXED_EMBEDDING_MODEL = "gemini-embedding-2";
 
 interface GoogleGeminiModelRaw {
   name?: string;
