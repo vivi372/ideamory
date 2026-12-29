@@ -18,6 +18,7 @@ import type {
 import type { SocialProvider } from "@/features/auth-drawer";
 import { MergeSuggestionRow } from "@/features/category-merge";
 import { formatCount } from "@/shared/lib/text-utils";
+import { IdeamoryWordmark } from "@/shared/ui";
 import type { ActiveSubScreen } from "@/widgets/slim-header";
 
 const ICON_STROKE = 1.25;
@@ -176,9 +177,7 @@ export function NavigationDrawerContent({
       {/* Top Brand & Filter */}
       <div className="px-4 pt-3.5 pb-3 space-y-2.5 border-b border-[#2E2620]/[0.07]">
         <div className="flex items-center justify-between h-7">
-          <span className="font-editorial text-[16px] font-semibold tracking-[-0.02em] text-[#2E2620]">
-            Ideamory
-          </span>
+          <IdeamoryWordmark className="h-[22px] w-auto" />
           {isMobile && (
             <button
               type="button"
