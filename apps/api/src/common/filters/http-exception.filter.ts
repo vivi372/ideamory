@@ -81,7 +81,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
         }
       }
     } else if (exception instanceof Error) {
-      message = exception.message;
+      // 미처리 시스템/DB 예외의 내부 메시지(SQL, 파라미터 등)가 클라이언트에 노출되지 않도록 기본 안내 문구 유지
       this.logger.error(
         `[${traceId.slice(0, 8)}] Unhandled Error: ${exception.message}`,
         exception.stack
