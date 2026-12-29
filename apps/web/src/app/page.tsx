@@ -10,7 +10,6 @@ import type {
 import { fetchMemosApi } from "@/entities/memo";
 import {
   AuthLinkSheet,
-  GuestResetModal,
   LegalOverlayView,
   SocialLinkOverlay,
   useAuthDrawer,
@@ -166,8 +165,6 @@ export default function HomePage() {
 
   // Modals
   const [showAuthLinkSheet, setShowAuthLinkSheet] = useState<boolean>(false);
-  const [showGuestResetConfirm, setShowGuestResetConfirm] =
-    useState<boolean>(false);
 
   const omnibarInputRef = useRef<HTMLTextAreaElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -287,7 +284,6 @@ export default function HomePage() {
     blocked:
       Boolean(actionSheetState) ||
       Boolean(paperLoadingLabel) ||
-      showGuestResetConfirm ||
       showAuthLinkSheet,
     isGraphMode: displayMode === "graph" && subScreen === null,
     appFrameRef,
@@ -325,10 +321,6 @@ export default function HomePage() {
 
   // Android Back Stack & Keyboard Shortcuts
   const handleAndroidBack = useCallback(() => {
-    if (showGuestResetConfirm) {
-      setShowGuestResetConfirm(false);
-      return;
-    }
     if (subScreen === "terms" || subScreen === "privacy") {
       setSubScreen("settings");
       return;
@@ -379,7 +371,6 @@ export default function HomePage() {
       showToast("한 번 더 누르면 앱이 종료됩니다.");
     }
   }, [
-    showGuestResetConfirm,
     subScreen,
     showAuthLinkSheet,
     actionSheetState,
@@ -454,7 +445,6 @@ export default function HomePage() {
   };
 
   const handleConfirmGuestReset = async () => {
-    setShowGuestResetConfirm(false);
     await handleResetGuestData();
     setSelectedCategory(null);
     cancelEdit();
@@ -779,7 +769,7 @@ export default function HomePage() {
               isGuest={isGuest}
               authProvider={socialProvider}
               onOpenAuthSheet={() => setShowAuthLinkSheet(true)}
-              onRequestGuestReset={() => setShowGuestResetConfirm(true)}
+              onRequestGuestReset={() => void handleConfirmGuestReset()}
               onRequestDeleteAccount={() => void handleDeleteAccount()}
               onOpenTerms={() => setSubScreen("terms")}
               onOpenPrivacy={() => setSubScreen("privacy")}
@@ -1010,13 +1000,6 @@ export default function HomePage() {
             }}
           />
         )}
-
-        {/* GUEST RESET CONFIRMATION MODAL */}
-        <GuestResetModal
-          open={showGuestResetConfirm}
-          onCancel={() => setShowGuestResetConfirm(false)}
-          onConfirm={() => void handleConfirmGuestReset()}
-        />
 
         {/* TIER 3: FLOATING PAPER LOADING OVERLAY */}
         <PaperLoadingOverlay label={paperLoadingLabel} />
