@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  BookOpen,
   Download,
   Share2,
   ShieldCheck,
@@ -18,235 +19,153 @@ import {
   type DownloadHighlightFeature,
 } from "./download-data";
 
-/**
- * 기능 식별자에 대응하는 아이콘을 반환합니다.
- *
- * @param id 기능 카드 식별자
- * @returns Lucide 아이콘 엘리먼트
- */
 function renderHighlightIcon(id: DownloadHighlightFeature["id"]) {
   switch (id) {
     case "share-intent":
-      return <Share2 size={16} aria-hidden="true" />;
+      return <Share2 className="w-4 h-4 text-[#437273]" strokeWidth={1.5} aria-hidden="true" />;
     case "zero-splash":
-      return <Zap size={16} aria-hidden="true" />;
+      return <Zap className="w-4 h-4 text-[#437273]" strokeWidth={1.5} aria-hidden="true" />;
     case "offline-and-back":
-      return <WifiOff size={16} aria-hidden="true" />;
+      return <WifiOff className="w-4 h-4 text-[#437273]" strokeWidth={1.5} aria-hidden="true" />;
   }
 }
 
+const INSTALL_STEPS = [
+  {
+    step: "1",
+    title: "APK 파일 내려받기",
+    description: "위의 [APK 다운로드] 버튼을 눌러 설치 파일을 저장합니다.",
+  },
+  {
+    step: "2",
+    title: "출처를 알 수 없는 앱 허용",
+    description:
+      "설치 안내 팝업이 뜨면 설정에서 현재 브라우저의 앱 설치 권한을 1회 허용해 주세요.",
+  },
+  {
+    step: "3",
+    title: "공유하기(Share Intent) 바로 쓰기",
+    description:
+      "유튜브·브라우저·SNS에서 공유하기 ➔ Ideamory를 선택하면 하단 썸존에 즉시 입력됩니다.",
+  },
+] as const;
+
 /**
- * `/download` 페이지의 히어로 배지, 앱 아이콘, APK 다운로드 CTA 및 핵심 기능/설치 안내 카드를 렌더링합니다.
- *
- * @returns 다운로드 페이지 본문 섹션 JSX
+ * `/download` 페이지 본문(V32 Warm Paper 스타일)입니다.
  */
 export function DownloadContentSection() {
   return (
-    <section
-      className="guide-content"
-      style={{ paddingTop: 48, textAlign: "center" }}
-    >
-      <div
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 8,
-          padding: "6px 12px",
-          borderRadius: 999,
-          border: "1px solid rgba(229, 169, 92, 0.28)",
-          background: "rgba(229, 169, 92, 0.1)",
-          color: "#F0BE78",
-          fontSize: 11,
-          fontWeight: 600,
-        }}
-      >
-        <Sparkles size={13} aria-hidden="true" />
-        <span>Capacitor Android Preview · v{APK_VERSION}</span>
-      </div>
-
-      <div style={{ marginTop: 28, display: "grid", placeItems: "center" }}>
-        <img
-          src="/ideamory-app-icon.png"
-          alt="Ideamory Android 앱 아이콘"
-          style={{
-            width: 108,
-            height: 108,
-            borderRadius: 26,
-            objectFit: "cover",
-            border: "1px solid rgba(229, 169, 92, 0.32)",
-            background: "#1A1816",
-            boxShadow: "0 20px 55px rgba(0, 0, 0, 0.45)",
-          }}
-        />
-      </div>
-
-      <h1
-        style={{
-          marginTop: 22,
-          marginBottom: 12,
-          color: "#F4EFEA",
-          fontSize: "clamp(26px, 6vw, 38px)",
-          fontWeight: 700,
-          letterSpacing: "-0.04em",
-          lineHeight: 1.25,
-        }}
-      >
-        주머니 속 0.1초 기억 캐시,
-        <br />
-        <span style={{ color: "#E5A95C" }}>Ideamory Android</span>
-      </h1>
-
-      <p
-        style={{
-          margin: "0 auto",
-          maxWidth: 440,
-          color: "#A69D93",
-          fontSize: 14,
-          lineHeight: 1.7,
-        }}
-      >
-        웹 브라우저뿐만 아니라 유튜브·인스타·뉴스 앱에서{" "}
-        <strong style={{ color: "#F4EFEA" }}>공유하기</strong> 한 번으로 생각과
-        링크를 즉시 담아보세요.
-      </p>
-
-      <div
-        style={{
-          marginTop: 28,
-          display: "flex",
-          flexWrap: "wrap",
-          justifyContent: "center",
-          gap: 12,
-        }}
-      >
-        <a
-          href={APK_DOWNLOAD_HREF}
-          download
-          style={{
-            height: 48,
-            padding: "0 24px",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 9,
-            borderRadius: 999,
-            background: "linear-gradient(135deg, #E5A95C, #F0BE78)",
-            color: "#1C150C",
-            fontSize: 14,
-            fontWeight: 700,
-            textDecoration: "none",
-            boxShadow: "0 10px 28px rgba(229, 169, 92, 0.22)",
-          }}
-        >
-          <Download size={17} aria-hidden="true" />
-          <span>Android APK 다운로드 (v{APK_VERSION})</span>
-        </a>
-
-        <Link
-          href="/"
-          style={{
-            height: 48,
-            padding: "0 20px",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 8,
-            borderRadius: 999,
-            border: "1px solid rgba(235, 225, 212, 0.16)",
-            background: "#221F1C",
-            color: "#F4EFEA",
-            fontSize: 13,
-            fontWeight: 600,
-            textDecoration: "none",
-          }}
-        >
-          <Smartphone size={16} aria-hidden="true" />
-          <span>웹으로 바로 써보기</span>
-        </Link>
-      </div>
-
-      <p style={{ marginTop: 12, color: "#A69D93", fontSize: 11 }}>
-        지원 환경: Android 8.0 이상 · 테스트 빌드 (파일명:{" "}
-        <code>{APK_FILE_NAME}</code>)
-      </p>
-
-      <div
-        style={{
-          marginTop: 40,
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-          gap: 14,
-          textAlign: "left",
-        }}
-      >
-        {DOWNLOAD_HIGHLIGHT_FEATURES.map((feature) => (
-          <div
-            key={feature.id}
-            className="guide-feature"
-            style={{ padding: 20 }}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                color: "#E5A95C",
-                fontSize: 13,
-                fontWeight: 700,
-              }}
-            >
-              {renderHighlightIcon(feature.id)}
-              <span>{feature.title}</span>
-            </div>
-            <p
-              style={{
-                margin: "10px 0 0",
-                color: "#A69D93",
-                fontSize: 12,
-                lineHeight: 1.65,
-              }}
-            >
-              {feature.description}
-            </p>
-          </div>
-        ))}
-      </div>
-
-      <div
-        className="guide-feature"
-        style={{
-          marginTop: 18,
-          padding: 20,
-          textAlign: "left",
-          display: "flex",
-          alignItems: "flex-start",
-          gap: 12,
-        }}
-      >
-        <ShieldCheck
-          size={18}
-          style={{ color: "#E5A95C", flexShrink: 0, marginTop: 2 }}
-          aria-hidden="true"
-        />
-        <div>
-          <strong style={{ color: "#F4EFEA", fontSize: 13 }}>
-            실기기 테스트 시 설치 안내
-          </strong>
-          <p
-            style={{
-              margin: "6px 0 0",
-              color: "#A69D93",
-              fontSize: 12,
-              lineHeight: 1.65,
-            }}
-          >
-            1) 다운로드한 APK 파일을 열 때 &lsquo;출처를 알 수 없는 앱
-            설치&rsquo; 허용을 켜 주세요. 2) 로컬 PC 백엔드와 연동 테스트할 때는
-            PC와 스마트폰을 같은 Wi-Fi에 연결한 뒤 PC의 LAN IP로 접속하면
-            됩니다.
-          </p>
+    <div className="space-y-8">
+      {/* Hero Card */}
+      <section className="bg-[#FDFBF7] border border-[#2E2620]/10 rounded-3xl px-6 py-8 text-center shadow-[0_6px_24px_rgba(46,38,32,0.05)]">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#437273]/10 text-[#437273] text-[11px] font-semibold">
+          <Sparkles className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+          <span>Capacitor Android · v{APK_VERSION}</span>
         </div>
-      </div>
-    </section>
+
+        <div className="mt-6 flex justify-center">
+          <div className="w-24 h-24 rounded-[26px] bg-[#F7F3EC] border border-[#2E2620]/10 p-2.5 flex items-center justify-center shadow-[0_8px_20px_rgba(46,38,32,0.08)]">
+            <img
+              src="/ideamory-app-icon.png"
+              alt="Ideamory Android 앱 아이콘"
+              className="w-full h-full object-contain"
+            />
+          </div>
+        </div>
+
+        <h1 className="font-editorial mt-5 text-[24px] sm:text-[28px] font-semibold tracking-[-0.02em] leading-[1.35] text-[#2E2620]">
+          주머니 속 0.1초 기억 캐시,
+          <br />
+          <span className="text-[#437273]">Ideamory Android</span>
+        </h1>
+
+        <p className="mt-3 max-w-md mx-auto text-[13.5px] leading-[21px] text-[#2E2620]/65">
+          웹 브라우저뿐만 아니라 유튜브·인스타·뉴스 앱에서{" "}
+          <strong className="font-semibold text-[#2E2620]">공유하기</strong> 한 번으로
+          생각과 링크를 즉시 담아보세요.
+        </p>
+
+        <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+          <a
+            href={APK_DOWNLOAD_HREF}
+            download={APK_FILE_NAME}
+            className="w-full sm:w-auto h-11 px-6 rounded-full bg-[#2E2620] text-[#FDFBF7] text-[13.5px] font-medium inline-flex items-center justify-center gap-2 hover:bg-[#2E2620]/90 active:scale-[0.98] transition-all"
+          >
+            <Download className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />
+            <span>APK 다운로드 (v{APK_VERSION})</span>
+          </a>
+
+          <Link
+            href="/guide"
+            className="w-full sm:w-auto h-11 px-5 rounded-full bg-[#EDE7DC]/80 border border-[#2E2620]/10 text-[#2E2620] text-[13px] font-medium inline-flex items-center justify-center gap-2 hover:bg-[#EDE7DC] transition-colors"
+          >
+            <BookOpen className="w-4 h-4 text-[#437273]" strokeWidth={1.5} aria-hidden="true" />
+            <span>사용 가이드 보기</span>
+          </Link>
+        </div>
+
+        <p className="mt-3 text-[11.5px] text-[#2E2620]/45">
+          파일명: <code className="font-mono">{APK_FILE_NAME}</code> · Android 8.0 이상 지원
+        </p>
+      </section>
+
+      {/* Native 3 Core Features */}
+      <section className="space-y-3">
+        <h2 className="text-[11px] font-semibold tracking-[0.06em] text-[#2E2620]/45 uppercase px-1">
+          Android 네이티브 핵심 기능
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {DOWNLOAD_HIGHLIGHT_FEATURES.map((item) => (
+            <div
+              key={item.id}
+              className="bg-[#EDE7DC]/60 border border-[#2E2620]/[0.07] rounded-2xl p-4 space-y-2 text-left"
+            >
+              <div className="w-8 h-8 rounded-xl bg-[#FDFBF7] border border-[#2E2620]/10 flex items-center justify-center">
+                {renderHighlightIcon(item.id)}
+              </div>
+              <h3 className="text-[13.5px] font-semibold text-[#2E2620]">
+                {item.title}
+              </h3>
+              <p className="text-[12.5px] leading-[19px] text-[#2E2620]/65">
+                {item.description}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Install Steps */}
+      <section className="bg-[#FDFBF7] border border-[#2E2620]/10 rounded-2xl p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <Smartphone className="w-4 h-4 text-[#437273]" strokeWidth={1.5} aria-hidden="true" />
+          <h2 className="text-[14px] font-semibold text-[#2E2620]">
+            APK 직접 설치 안내
+          </h2>
+        </div>
+
+        <ol className="space-y-3">
+          {INSTALL_STEPS.map((item) => (
+            <li key={item.step} className="flex items-start gap-3">
+              <span className="shrink-0 w-5 h-5 rounded-full bg-[#437273]/15 text-[#437273] text-[11px] font-bold flex items-center justify-center mt-0.5">
+                {item.step}
+              </span>
+              <div className="space-y-0.5">
+                <p className="text-[13px] font-medium text-[#2E2620]">
+                  {item.title}
+                </p>
+                <p className="text-[12.5px] leading-[18.5px] text-[#2E2620]/60">
+                  {item.description}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        <div className="pt-2 border-t border-[#2E2620]/[0.07] flex items-center gap-2 text-[12px] text-[#2E2620]/55">
+          <ShieldCheck className="w-4 h-4 text-[#437273] shrink-0" strokeWidth={1.5} aria-hidden="true" />
+          <span>설치 후 게스트 모드로 즉시 시작하며, 소셜 연동 시 기존 메모가 그대로 이어집니다.</span>
+        </div>
+      </section>
+    </div>
   );
 }
