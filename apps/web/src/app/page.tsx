@@ -720,12 +720,12 @@ export default function HomePage() {
           style={
             isMobileView
               ? {
-                  transform: `translateX(${drawerProgress * 28}px) scale(${
-                    1 - drawerProgress * 0.02
+                  transform: `translateX(${drawerProgress * 44}px) scale(${
+                    1 - drawerProgress * 0.035
                   })`,
                   transition: isDrawerDragging
                     ? "none"
-                    : "transform 460ms cubic-bezier(0.19, 1, 0.22, 1)",
+                    : "transform 560ms cubic-bezier(0.16, 1, 0.3, 1)",
                 }
               : undefined
           }
@@ -863,9 +863,9 @@ export default function HomePage() {
               onClick={closeDrawer}
               style={{
                 opacity: drawerProgress,
-                transition: isDrawerDragging ? "none" : "opacity 420ms ease",
+                transition: isDrawerDragging ? "none" : "opacity 520ms ease",
               }}
-              className={`absolute inset-0 z-40 bg-[#2E2620]/20 ${
+              className={`absolute inset-0 z-40 bg-[#2E2620]/30 ${
                 drawerProgress > 0 || isDrawerDragging
                   ? "pointer-events-auto"
                   : "pointer-events-none"
@@ -877,10 +877,10 @@ export default function HomePage() {
                 transform: `translateX(${(drawerProgress - 1) * 100}%)`,
                 transition: isDrawerDragging
                   ? "none"
-                  : "transform 460ms cubic-bezier(0.19, 1, 0.22, 1)",
+                  : "transform 560ms cubic-bezier(0.16, 1, 0.3, 1)",
                 boxShadow:
                   drawerProgress > 0.01 && drawerProgress < 0.99
-                    ? "10px 0 28px rgba(46, 38, 32, 0.18), 2px 0 0 #2E2620"
+                    ? "14px 0 36px rgba(46, 38, 32, 0.24), 2px 0 0 #2E2620"
                     : "none",
               }}
               className={`absolute inset-0 w-full z-50 bg-[#F7F3EC] flex flex-col ${
