@@ -205,7 +205,7 @@ export function DesktopAppSettingsSection({
               포커스 이탈 시 반투명
             </div>
             <p className="text-[11.5px] text-[#2E2620]/50 mt-0.5">
-              다른 창 작업 중 투명도를 55%로 낮춰 뒤쪽 화면을 비춥니다.
+              다른 창 작업 중 불투명도를 28%로 낮춰 뒤쪽 화면을 비춥니다.
             </p>
           </div>
           <button
