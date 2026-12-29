@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowLeft,
   ChevronRight,
@@ -11,26 +11,33 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { MemoItem } from "@/entities/memo";
+import { matchSorter } from "match-sorter";
+import type { CategoryResponseDto, MemoResponseDto } from "@ideamory/api-spec";
+import { formatMemoTimestamp } from "@/entities/memo";
+import { normalizeCategoryName } from "@/shared/lib/text-utils";
+import { generateUuidV7 } from "@/shared/lib/uuid-v7";
 
 const ICON_STROKE = 1.25;
 
 export interface MemoActionSheetProps {
   isMobileView: boolean;
-  memo: MemoItem;
+  memo: MemoResponseDto;
   initialTab: "actions" | "category";
-  categories: string[];
+  categories: CategoryResponseDto[];
   onClose: () => void;
   onEdit: () => void;
   onCopy: () => void;
-  onAssignCategory: (category: string) => void;
+  onAssignCategory: (
+    targetCategory: CategoryResponseDto,
+    isNew: boolean,
+  ) => void;
   onDelete: () => void;
 }
 
 /**
  * 고정 높이(412px) 2단 슬라이드 통합 액션 바텀시트입니다.
- * 1단에서는 메모 작성 일시·수정·복사·카테고리 변경·삭제를 제공하고,
- * 2단에서는 0ms 클라이언트 필터링 기반 카테고리 변경 피커를 제공합니다.
+ * 1단에서는 작성 일시·수정·복사·카테고리 변경·삭제를 제공하고,
+ * 2단에서는 `match-sorter` 기반 0ms 클라이언트 필터링 및 신규 카테고리 생성을 지원합니다.
  */
 export function MemoActionSheet({
   isMobileView,
@@ -53,12 +60,18 @@ export function MemoActionSheet({
     window.setTimeout(onClose, 250);
   };
 
-  const filtered = categories.filter((c) =>
-    c.toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  const normalizedQuery = normalizeCategoryName(query);
+  const filtered = useMemo(() => {
+    if (!normalizedQuery) return categories;
+    return matchSorter(categories, normalizedQuery, { keys: ["name"] });
+  }, [categories, normalizedQuery]);
+
   const canCreate =
-    query.trim().length > 0 &&
-    !categories.some((c) => c.toLowerCase() === query.trim().toLowerCase());
+    normalizedQuery.length > 0 &&
+    normalizedQuery.length <= 10 &&
+    !categories.some(
+      (c) => c.name.toLowerCase() === normalizedQuery.toLowerCase(),
+    );
 
   return (
     <div
@@ -123,7 +136,7 @@ export function MemoActionSheet({
                 <div className="mt-2.5 pt-2 border-t border-[#2E2620]/[0.08] flex items-center justify-between text-[11.5px] text-[#2E2620]/55">
                   <span>작성 일시</span>
                   <span className="tabular-nums font-medium text-[#2E2620]">
-                    {memo.createdAt}
+                    {formatMemoTimestamp(memo.createdAt)}
                   </span>
                 </div>
               </div>
@@ -176,7 +189,7 @@ export function MemoActionSheet({
                     카테고리 변경
                   </span>
                   <span className="inline-flex items-center gap-1 text-[11.5px] text-[#2E2620]/55">
-                    {memo.category || "미분류"}
+                    {memo.categoryName || "미분류"}
                     <ChevronRight
                       className="w-3.5 h-3.5"
                       strokeWidth={ICON_STROKE}
@@ -201,26 +214,26 @@ export function MemoActionSheet({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="카테고리 검색 또는 새 이름..."
+                placeholder="카테고리 검색 또는 새 이름 (최대 10자)..."
                 className="shrink-0 w-full px-3 py-2 rounded-xl bg-[#EDE7DC] text-[13px] text-[#2E2620] placeholder:text-[#2E2620]/40 focus:outline-none"
               />
 
               <div className="flex-1 overflow-y-auto py-1">
                 <div className="flex flex-wrap gap-2">
                   {filtered.map((cat) => {
-                    const active = cat === memo.category;
+                    const active = cat.id === memo.categoryId;
                     return (
                       <button
-                        key={cat}
+                        key={cat.id}
                         type="button"
-                        onClick={() => onAssignCategory(cat)}
+                        onClick={() => onAssignCategory(cat, false)}
                         className={`px-3 py-1.5 rounded-lg text-[12.5px] transition-colors ${
                           active
                             ? "bg-[#2E2620] text-[#F7F3EC] font-medium"
                             : "bg-[#EDE7DC] text-[#2E2620] hover:bg-[#E4DCCE]"
                         }`}
                       >
-                        {cat}
+                        {cat.name}
                       </button>
                     );
                   })}
@@ -230,11 +243,20 @@ export function MemoActionSheet({
               {canCreate && (
                 <button
                   type="button"
-                  onClick={() => onAssignCategory(query.trim())}
+                  onClick={() =>
+                    onAssignCategory(
+                      {
+                        id: generateUuidV7(),
+                        name: normalizedQuery,
+                        memoCount: 1,
+                      },
+                      true,
+                    )
+                  }
                   className="shrink-0 w-full py-2.5 px-3 rounded-xl bg-[#96BCBC] text-[#234344] text-[13px] font-semibold flex items-center justify-center gap-1.5"
                 >
-                  <Plus className="w-4 h-4" strokeWidth={1.6} />“{query.trim()}”
-                  새 카테고리로 지정
+                  <Plus className="w-4 h-4" strokeWidth={1.6} />“
+                  {normalizedQuery}” 새 카테고리로 지정
                 </button>
               )}
             </div>

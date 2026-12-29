@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { INITIAL_CLIPBOARD_URL } from "@/shared/api/mock";
 
 /**
  * 하단 썸존 플로팅 옴니바의 3가지 모드입니다.
@@ -14,6 +13,7 @@ export interface OmnibarStoreState {
   clipboardUrl: string | null;
   setMode: (mode: OmnibarMode) => void;
   setDraft: (mode: OmnibarMode, value: string) => void;
+  setClipboardUrl: (url: string | null) => void;
   startEdit: (memoId: string, content: string) => void;
   setEditDraft: (value: string) => void;
   cancelEdit: () => void;
@@ -35,7 +35,7 @@ export const useOmnibarStore = create<OmnibarStoreState>((set) => ({
   },
   editingMemoId: null,
   editDraft: "",
-  clipboardUrl: INITIAL_CLIPBOARD_URL,
+  clipboardUrl: null,
 
   setMode: (mode) =>
     set((state) => ({
@@ -48,6 +48,8 @@ export const useOmnibarStore = create<OmnibarStoreState>((set) => ({
     set((state) => ({
       drafts: { ...state.drafts, [mode]: value },
     })),
+
+  setClipboardUrl: (clipboardUrl) => set({ clipboardUrl }),
 
   startEdit: (memoId, content) =>
     set({

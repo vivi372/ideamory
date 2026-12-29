@@ -15,10 +15,14 @@ import {
   User,
   UserCheck,
 } from "lucide-react";
+import type { SocialProvider } from "@/features/auth-drawer";
+import { useByokMcpMockStore } from "@/features/byok-mcp-mock";
 import {
-  useByokMcpMockStore,
-} from "@/features/byok-mcp-mock";
-import type { MockAuthProvider } from "@/shared/api/mock";
+  useIssueMcpKey,
+  useMcpKeyStatus,
+  useRevokeMcpKey,
+} from "@/features/mcp-keys";
+import { normalizeCategoryName } from "@/shared/lib/text-utils";
 
 const ICON_STROKE = 1.25;
 
@@ -44,9 +48,12 @@ const BYOK_MODELS = [
 ];
 
 export interface SettingsViewProps {
-  authProvider: MockAuthProvider;
+  isBootstrapped: boolean;
+  isGuest: boolean;
+  authProvider: SocialProvider | null;
   onOpenAuthSheet: () => void;
   onRequestGuestReset: () => void;
+  onRequestDeleteAccount: () => void;
   onOpenTerms: () => void;
   onOpenPrivacy: () => void;
   onNavigateGuide: () => void;
@@ -54,24 +61,36 @@ export interface SettingsViewProps {
 }
 
 /**
- * 1-Depth 전용 설정 뷰(계정 및 데이터 백업 · MCP 키 관리 · BYOK AI 엔진 · 사용 가이드)입니다.
- * `[사용 가이드 보기]`는 기존 `/guide` 라우트로 이동합니다.
+ * 1-Depth 전용 설정 뷰(계정 · MCP 키 관리 · BYOK 스텁 · 사용 가이드)입니다.
+ * - 계정 및 MCP 키 관리는 실제 백엔드 REST API(`/api/v1/auth/*`, `/api/v1/mcp-keys`)와 연동됩니다.
+ * - BYOK 섹션은 3단계 범위이므로 기존 Mock 스텁 상태를 유지합니다.
+ * - `[사용 가이드 보기]`는 기존 `/guide` 라우트로 이동합니다.
  */
 export function SettingsView({
+  isBootstrapped,
+  isGuest,
   authProvider,
   onOpenAuthSheet,
   onRequestGuestReset,
+  onRequestDeleteAccount,
   onOpenTerms,
   onOpenPrivacy,
   onNavigateGuide,
   showToast,
 }: SettingsViewProps) {
-  const mcp = useByokMcpMockStore((s) => s.mcp);
+  // Real MCP Key API
+  const { data: mcpStatus } = useMcpKeyStatus(isBootstrapped);
+  const issueMcpKeyMutation = useIssueMcpKey();
+  const revokeMcpKeyMutation = useRevokeMcpKey();
+
+  const [mcpRead, setMcpRead] = useState(true);
+  const [mcpWrite, setMcpWrite] = useState(false);
+  const [fixedCategory, setFixedCategory] = useState("아이디어");
+  const [revealedMcpKey, setRevealedMcpKey] = useState<string | null>(null);
+
+  // 3단계 제외 범위: BYOK 섹션은 스텁 상태 유지
   const byok = useByokMcpMockStore((s) => s.byok);
-  const updateMcp = useByokMcpMockStore((s) => s.updateMcp);
   const updateByok = useByokMcpMockStore((s) => s.updateByok);
-  const issueMcpKey = useByokMcpMockStore((s) => s.issueMcpKey);
-  const revokeMcpKey = useByokMcpMockStore((s) => s.revokeMcpKey);
   const testByokConnection = useByokMcpMockStore((s) => s.testByokConnection);
   const restoreDefaultByok = useByokMcpMockStore((s) => s.restoreDefaultByok);
 
@@ -95,20 +114,49 @@ export function SettingsView({
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [modelMenuOpen]);
 
-  const handleIssueMcpKey = () => {
-    issueMcpKey();
-    showToast("새 API 키가 발급되었습니다. 지금 복사해 두세요.");
+  const handleIssueMcpKey = async () => {
+    const scopes: ("READ" | "WRITE")[] = [];
+    if (mcpRead) scopes.push("READ");
+    if (mcpWrite) scopes.push("WRITE");
+    if (scopes.length === 0) {
+      showToast("읽기 또는 쓰기 권한을 최소 1개 이상 선택해 주세요.");
+      return;
+    }
+
+    const normalizedCat = normalizeCategoryName(fixedCategory);
+    try {
+      const res = await issueMcpKeyMutation.mutateAsync({
+        scopes,
+        ...(mcpWrite && normalizedCat
+          ? { fixedCategoryName: normalizedCat.slice(0, 10) }
+          : {}),
+      });
+      setRevealedMcpKey(res.apiKey);
+    } catch {
+      // 에러 토스트는 훅에서 처리됨
+    }
   };
 
   const handleCopyMcpKey = () => {
-    if (!mcp.revealedKey) return;
+    if (!revealedMcpKey) return;
     try {
-      navigator.clipboard?.writeText(mcp.revealedKey);
+      navigator.clipboard?.writeText(revealedMcpKey);
     } catch {
       // ignore
     }
     showToast("API 키를 클립보드에 복사했습니다.");
   };
+
+  const handleRevokeMcpKey = async () => {
+    try {
+      await revokeMcpKeyMutation.mutateAsync();
+      setRevealedMcpKey(null);
+    } catch {
+      // 에러 토스트는 훅에서 처리됨
+    }
+  };
+
+  const hasActiveMcpKey = Boolean(mcpStatus?.hasKey);
 
   return (
     <main className="flex-1 overflow-y-auto px-4 py-6 max-w-2xl mx-auto w-full space-y-7 pb-16">
@@ -120,7 +168,7 @@ export function SettingsView({
         <div className="bg-[#EDE7DC]/70 rounded-2xl p-4 space-y-3.5">
           <div>
             <div className="text-[13.5px] font-semibold text-[#2E2620] flex items-center gap-1.5">
-              {authProvider === "guest" ? (
+              {isGuest ? (
                 <User
                   className="w-4 h-4 text-[#2E2620]/60"
                   strokeWidth={ICON_STROKE}
@@ -131,13 +179,15 @@ export function SettingsView({
                   strokeWidth={ICON_STROKE}
                 />
               )}
-              {authProvider === "guest"
+              {isGuest
                 ? "게스트 모드 · 기기 보관 중"
                 : authProvider === "kakao"
                   ? "카카오 연동됨"
                   : authProvider === "google"
                     ? "Google 연동됨"
-                    : "GitHub 연동됨"}
+                    : authProvider === "github"
+                      ? "GitHub 연동됨"
+                      : "소셜 계정 연동됨"}
             </div>
             <p className="text-[12px] text-[#2E2620]/55 mt-0.5">
               프로필 사진과 이메일 없이 기록만 안전하게 동기화합니다.
@@ -149,7 +199,7 @@ export function SettingsView({
             onClick={onOpenAuthSheet}
             className="tactile-card tactile-press w-full py-2.5 rounded-xl text-[13px] font-medium text-[#2E2620] flex items-center justify-center gap-1.5"
           >
-            {authProvider === "guest" ? "데이터 백업 및 연동" : "연동 관리"}
+            {isGuest ? "데이터 백업 및 연동" : "연동 관리"}
           </button>
 
           <div className="pt-1 flex items-center justify-between text-[12px] text-[#2E2620]/60 border-t border-[#2E2620]/[0.07]">
@@ -172,7 +222,7 @@ export function SettingsView({
           </div>
         </div>
 
-        {authProvider === "guest" && (
+        {isGuest ? (
           <button
             type="button"
             onClick={onRequestGuestReset}
@@ -187,10 +237,25 @@ export function SettingsView({
               strokeWidth={ICON_STROKE}
             />
           </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onRequestDeleteAccount}
+            className="w-full bg-[#B54A3E]/10 hover:bg-[#B54A3E]/15 rounded-2xl px-4 py-3 flex items-center justify-between text-[13px] font-medium text-[#B54A3E] transition-colors"
+          >
+            <span className="flex items-center gap-2">
+              <RotateCcw className="w-4 h-4" strokeWidth={ICON_STROKE} />
+              회원탈퇴 (모든 데이터 삭제)
+            </span>
+            <ChevronRight
+              className="w-4 h-4 opacity-50"
+              strokeWidth={ICON_STROKE}
+            />
+          </button>
         )}
       </section>
 
-      {/* 2. AI 에이전트 연동 (MCP 키 관리) */}
+      {/* 2. AI 에이전트 연동 (MCP 키 관리 - 실연동) */}
       <section className="space-y-2.5">
         <h2 className="font-editorial text-[13px] font-semibold text-[#2E2620]/60">
           AI 에이전트 연동 (MCP 키 관리)
@@ -200,10 +265,8 @@ export function SettingsView({
             <label className="inline-flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
-                checked={mcp.read}
-                onChange={(e) =>
-                  updateMcp((p) => ({ ...p, read: e.target.checked }))
-                }
+                checked={mcpRead}
+                onChange={(e) => setMcpRead(e.target.checked)}
                 className="accent-[#437273] rounded"
               />
               <span>읽기 (READ)</span>
@@ -211,41 +274,38 @@ export function SettingsView({
             <label className="inline-flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
-                checked={mcp.write}
-                onChange={(e) =>
-                  updateMcp((p) => ({ ...p, write: e.target.checked }))
-                }
+                checked={mcpWrite}
+                onChange={(e) => setMcpWrite(e.target.checked)}
                 className="accent-[#437273] rounded"
               />
               <span>쓰기 (WRITE)</span>
             </label>
           </div>
 
-          {mcp.write && (
+          {mcpWrite && (
             <div className="space-y-1">
               <label className="text-[11.5px] text-[#2E2620]/60">
                 캡처 고정 카테고리
               </label>
               <input
                 type="text"
-                value={mcp.captureCategory}
-                onChange={(e) =>
-                  updateMcp((p) => ({ ...p, captureCategory: e.target.value }))
-                }
-                placeholder="예: 아이디어"
+                value={fixedCategory}
+                maxLength={10}
+                onChange={(e) => setFixedCategory(e.target.value)}
+                placeholder="예: 아이디어 (최대 10자)"
                 className="w-full px-3 py-2 rounded-xl bg-[#FDFBF7] text-[12.5px] text-[#2E2620] focus:outline-none"
               />
             </div>
           )}
 
-          {mcp.revealedKey && (
+          {revealedMcpKey && (
             <div className="bg-[#E6EFEF] rounded-xl p-3 space-y-2">
               <div className="text-[11px] font-medium text-[#437273]">
                 이 키는 지금 한 번만 전체 표시됩니다.
               </div>
               <div className="flex items-center justify-between gap-2">
                 <code className="text-[11.5px] text-[#2E2620] truncate font-mono">
-                  {mcp.revealedKey}
+                  {revealedMcpKey}
                 </code>
                 <button
                   type="button"
@@ -259,7 +319,7 @@ export function SettingsView({
             </div>
           )}
 
-          {mcp.active ? (
+          {hasActiveMcpKey ? (
             <div className="space-y-2.5 pt-1">
               <div className="flex items-center justify-between text-[12px] bg-[#FDFBF7]/80 rounded-xl px-3 py-2">
                 <span className="inline-flex items-center gap-1.5 font-medium text-[#437273]">
@@ -267,46 +327,46 @@ export function SettingsView({
                   활성 키
                 </span>
                 <code className="text-[11.5px] text-[#2E2620]/70 font-mono">
-                  {mcp.maskedKey}
+                  {mcpStatus?.scopes?.join(" · ") || "ACTIVE"}
                 </code>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
+                  disabled={issueMcpKeyMutation.isPending}
                   onClick={handleIssueMcpKey}
-                  className="py-2 rounded-xl bg-[#FDFBF7] hover:bg-[#F3EEE6] text-[12px] font-medium text-[#2E2620] transition-colors"
+                  className="py-2 rounded-xl bg-[#FDFBF7] hover:bg-[#F3EEE6] disabled:opacity-50 text-[12px] font-medium text-[#2E2620] transition-colors"
                 >
-                  키 재발급
+                  {issueMcpKeyMutation.isPending ? "발급 중..." : "키 재발급"}
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    revokeMcpKey();
-                    showToast("MCP 연동을 해제했습니다.");
-                  }}
-                  className="py-2 rounded-xl bg-[#B54A3E]/10 hover:bg-[#B54A3E]/15 text-[12px] font-medium text-[#B54A3E] transition-colors"
+                  disabled={revokeMcpKeyMutation.isPending}
+                  onClick={handleRevokeMcpKey}
+                  className="py-2 rounded-xl bg-[#B54A3E]/10 hover:bg-[#B54A3E]/15 disabled:opacity-50 text-[12px] font-medium text-[#B54A3E] transition-colors"
                 >
-                  연동 해제
+                  {revokeMcpKeyMutation.isPending ? "해제 중..." : "연동 해제"}
                 </button>
               </div>
             </div>
           ) : (
             <button
               type="button"
+              disabled={issueMcpKeyMutation.isPending}
               onClick={handleIssueMcpKey}
-              className="tactile-card tactile-press w-full py-2.5 rounded-xl text-[12.5px] font-medium text-[#2E2620] flex items-center justify-center gap-1.5"
+              className="tactile-card tactile-press w-full py-2.5 rounded-xl text-[12.5px] font-medium text-[#2E2620] flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               <Key
                 className="w-3.5 h-3.5 text-[#2E2620]/70"
                 strokeWidth={ICON_STROKE}
               />
-              새 API 키 생성
+              {issueMcpKeyMutation.isPending ? "생성 중..." : "새 API 키 생성"}
             </button>
           )}
         </div>
       </section>
 
-      {/* 3. AI 엔진 설정 (BYOK API 키 · 모델) */}
+      {/* 3. AI 엔진 설정 (BYOK API 키 · 모델 — 3단계 연동 전 스텁 유지) */}
       <section className="space-y-2.5">
         <h2 className="font-editorial text-[13px] font-semibold text-[#2E2620]/60">
           AI 엔진 설정 (BYOK API 키 · 모델)

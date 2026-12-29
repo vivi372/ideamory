@@ -14,19 +14,20 @@ const MAX_CONCURRENT_RELATED_REQUESTS = 5;
 export interface UseKnowledgeGraphDataOptions {
   enabled: boolean;
   threshold: number;
+  categoryId?: string | null;
 }
 
 /**
  * 기존 타임라인 메모 목록과 유사도 0.60 기반 연관 메모 캐시를 조합하여
  * 슬라이더 임계값 조절 시 0ms 클라이언트 필터링으로 지식망 데이터를 제공합니다.
  *
- * `aiStatus === "COMPLETED"` 메모만 대상으로 삼고, `queryClient.fetchQuery`를
- * 최대 5개 동시성 제한(Bounded Concurrency Pool)으로 실행해 대량 메모 환경에서의
- * 브라우저 커넥션 포화 및 API 부하를 방지합니다.
+ * `categoryId`가 전달되면 피드 모드와 동일하게 해당 카테고리의 활성 메모만 필터링하여
+ * 지식망 뷰에도 드로어 카테고리 필터를 그대로 연동합니다.
  */
 export function useKnowledgeGraphData({
   enabled,
   threshold,
+  categoryId,
 }: UseKnowledgeGraphDataOptions) {
   const queryClient = useQueryClient();
   const [relatedByMemoId, setRelatedByMemoId] = useState<
@@ -41,8 +42,12 @@ export function useKnowledgeGraphData({
   });
 
   const activeMemos = useMemo(
-    () => (memosQuery.data ?? []).filter((memo) => !memo.deletedAt),
-    [memosQuery.data],
+    () =>
+      (memosQuery.data ?? []).filter(
+        (memo) =>
+          !memo.deletedAt && (!categoryId || memo.categoryId === categoryId),
+      ),
+    [memosQuery.data, categoryId],
   );
 
   const completedMemos = useMemo(

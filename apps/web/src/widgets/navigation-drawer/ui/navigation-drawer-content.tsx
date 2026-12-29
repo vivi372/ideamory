@@ -11,17 +11,20 @@ import {
   UserCheck,
   X,
 } from "lucide-react";
-import type { CategorySummary } from "@/entities/category";
+import type {
+  CategoryResponseDto,
+  MergeSuggestionResponseDto,
+} from "@ideamory/api-spec";
+import type { SocialProvider } from "@/features/auth-drawer";
 import { MergeSuggestionRow } from "@/features/category-merge";
-import type { MockAuthProvider } from "@/shared/api/mock";
 import { formatCount } from "@/shared/lib/text-utils";
 import type { ActiveSubScreen } from "@/widgets/slim-header";
 
 const ICON_STROKE = 1.25;
 
 export interface FlyingChipState {
-  sourceName: string;
-  targetName: string;
+  sourceId: string;
+  targetId: string;
   label: string;
   count: number;
   targetLabel: string;
@@ -43,51 +46,52 @@ export interface NavigationDrawerContentProps {
   onClose: () => void;
   viewMode: "feed" | "graph";
   subScreen: ActiveSubScreen;
-  activeCategories: CategorySummary[];
+  categories: CategoryResponseDto[];
   totalActiveCount: number;
-  selectedCategory: string | null;
-  onSelectCategory: (cat: string | null) => void;
-  hasMergeSuggestion: boolean;
+  selectedCategoryId: string | null;
+  onSelectCategory: (categoryId: string | null) => void;
+  mergeSuggestions: MergeSuggestionResponseDto[];
   isMerging: boolean;
   flyingChip: FlyingChipState | null;
-  poppedCategory: string | null;
-  rollingCategory: string | null;
+  poppedCategoryId: string | null;
+  rollingCategoryId: string | null;
   onRunMerge: (
-    sourceName: string,
-    targetName: string,
+    suggestion: MergeSuggestionResponseDto,
     sourceEl: HTMLElement | null,
     targetEl: HTMLElement | null,
     containerEl: HTMLElement | null,
   ) => void;
-  onDismissMerge: () => void;
+  onDismissMerge: (suggestionId: string) => void;
   onOpenGraph: () => void;
   onOpenFeed: () => void;
   onOpenAuthSheet: () => void;
   onOpenTrash: () => void;
   onOpenSettings: () => void;
   trashCount: number;
-  authProvider: MockAuthProvider;
+  isGuest: boolean;
+  authProvider: SocialProvider | null;
 }
 
 /**
  * 모바일 100% 풀스크린 스와이프 드로어 및 데스크톱 276px 고정 레일 내부 콘텐츠입니다.
+ * 실제 API(`CategoryResponseDto[]`, `MergeSuggestionResponseDto[]`)를 기반으로
  * 카테고리 칩 클라우드(FLIP + Gooey 액체 병합), 병합 제안 카드(되돌리기 UI 제거),
- * 하단 4요소 고정 유틸리티 바(`지식망/캐시`, `계정 상태`, `휴지통`, `설정`)를 제공합니다.
+ * 하단 4요소 고정 유틸리티 바(`지식망/캐시`, `계정 상태`, `휴지통`, `설정`)를 렌더링합니다.
  */
 export function NavigationDrawerContent({
   isMobile,
   onClose,
   viewMode,
   subScreen,
-  activeCategories,
+  categories,
   totalActiveCount,
-  selectedCategory,
+  selectedCategoryId,
   onSelectCategory,
-  hasMergeSuggestion,
+  mergeSuggestions,
   isMerging,
   flyingChip,
-  poppedCategory,
-  rollingCategory,
+  poppedCategoryId,
+  rollingCategoryId,
   onRunMerge,
   onDismissMerge,
   onOpenGraph,
@@ -96,6 +100,7 @@ export function NavigationDrawerContent({
   onOpenTrash,
   onOpenSettings,
   trashCount,
+  isGuest,
   authProvider,
 }: NavigationDrawerContentProps) {
   const [filterText, setFilterText] = useState("");
@@ -104,23 +109,24 @@ export function NavigationDrawerContent({
   const chipRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const prevChipRectsRef = useRef<Record<string, DOMRect>>({});
 
+  const activeCategories = categories.filter((c) => (c.memoCount ?? 0) > 0);
   const filtered = activeCategories.filter((c) =>
     c.name.toLowerCase().includes(filterText.trim().toLowerCase()),
   );
 
-  const chipOrderKey = filtered.map((c) => c.name).join("|");
+  const chipOrderKey = filtered.map((c) => c.id).join("|");
   useLayoutEffect(() => {
     const prevRects = prevChipRectsRef.current;
     const nextRects: Record<string, DOMRect> = {};
     const movedEls: HTMLElement[] = [];
 
     filtered.forEach((cat) => {
-      const el = chipRefs.current[cat.name];
+      const el = chipRefs.current[cat.id];
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      nextRects[cat.name] = rect;
+      nextRects[cat.id] = rect;
 
-      const prev = prevRects[cat.name];
+      const prev = prevRects[cat.id];
       if (prev && rect.width > 0 && prev.width > 0) {
         const dx = prev.left - rect.left;
         const dy = prev.top - rect.top;
@@ -153,14 +159,17 @@ export function NavigationDrawerContent({
     prevChipRectsRef.current = nextRects;
   }, [chipOrderKey, filtered]);
 
-  const authLabel =
-    authProvider === "guest"
-      ? "게스트"
-      : authProvider === "kakao"
-        ? "카카오"
-        : authProvider === "google"
-          ? "Google"
-          : "GitHub";
+  const authLabel = isGuest
+    ? "게스트"
+    : authProvider === "kakao"
+      ? "카카오"
+      : authProvider === "google"
+        ? "Google"
+        : authProvider === "github"
+          ? "GitHub"
+          : "연동됨";
+
+  const activeSuggestion = mergeSuggestions[0] ?? null;
 
   return (
     <div className="flex flex-col h-full w-full">
@@ -208,10 +217,10 @@ export function NavigationDrawerContent({
                 {formatCount(totalActiveCount)}
               </span>
             </div>
-            {hasMergeSuggestion && (
+            {mergeSuggestions.length > 0 && (
               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#E6EFEF] text-[#437273] text-[10.5px] font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#437273]" />
-                병합 제안 1
+                병합 제안 {mergeSuggestions.length}
               </span>
             )}
           </div>
@@ -219,25 +228,26 @@ export function NavigationDrawerContent({
           <div className="relative" ref={chipContainerRef}>
             <div className="flex flex-wrap gap-2">
               {filtered.map((cat) => {
+                const count = cat.memoCount ?? 0;
                 const isSelected =
-                  selectedCategory === cat.name && subScreen === null;
+                  selectedCategoryId === cat.id && subScreen === null;
                 const isHiddenForFusion = Boolean(
                   flyingChip &&
-                    (cat.name === flyingChip.sourceName ||
-                      cat.name === flyingChip.targetName),
+                    (cat.id === flyingChip.sourceId ||
+                      cat.id === flyingChip.targetId),
                 );
-                const isPopped = poppedCategory === cat.name;
-                const isRolling = rollingCategory === cat.name;
+                const isPopped = poppedCategoryId === cat.id;
+                const isRolling = rollingCategoryId === cat.id;
 
                 return (
                   <button
-                    key={cat.name}
+                    key={cat.id}
                     ref={(el) => {
-                      chipRefs.current[cat.name] = el;
+                      chipRefs.current[cat.id] = el;
                     }}
                     type="button"
                     onClick={() =>
-                      onSelectCategory(isSelected ? null : cat.name)
+                      onSelectCategory(isSelected ? null : cat.id)
                     }
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12.5px] active:scale-95 transition-[background-color,color,transform] duration-300 ease-out ${
                       isSelected
@@ -249,12 +259,12 @@ export function NavigationDrawerContent({
                   >
                     <span>{cat.name}</span>
                     <span
-                      key={`${cat.name}-${cat.count}`}
+                      key={`${cat.id}-${count}`}
                       className={`text-[11px] tabular-nums inline-block transition-colors duration-300 ${
                         isSelected ? "text-[#F7F3EC]/70" : "text-[#2E2620]/45"
                       } ${isRolling ? "animate-count-roll" : ""}`}
                     >
-                      {formatCount(cat.count)}
+                      {formatCount(count)}
                     </span>
                     <span
                       className={`inline-flex items-center justify-center overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -400,22 +410,21 @@ export function NavigationDrawerContent({
           </div>
         </div>
 
-        {/* Automatic Merge Suggestion Row (병합 되돌리기 UI 제거됨) */}
-        {hasMergeSuggestion && (
+        {/* Automatic Merge Suggestion Row (병합 되돌리기 UI 없음) */}
+        {activeSuggestion && (
           <MergeSuggestionRow
-            sourceName="코딩"
-            targetName="개발"
+            sourceName={activeSuggestion.sourceCategoryName}
+            targetName={activeSuggestion.targetCategoryName}
             isMerging={isMerging}
             onMerge={() =>
               onRunMerge(
-                "코딩",
-                "개발",
-                chipRefs.current["코딩"],
-                chipRefs.current["개발"],
+                activeSuggestion,
+                chipRefs.current[activeSuggestion.sourceCategoryId],
+                chipRefs.current[activeSuggestion.targetCategoryId],
                 chipContainerRef.current,
               )
             }
-            onDismiss={onDismissMerge}
+            onDismiss={() => onDismissMerge(activeSuggestion.id)}
           />
         )}
       </div>
@@ -453,7 +462,7 @@ export function NavigationDrawerContent({
           onClick={onOpenAuthSheet}
           className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11.5px] font-medium text-[#2E2620]/70 hover:bg-[#EDE7DC] hover:text-[#2E2620] transition-colors min-w-0"
         >
-          {authProvider === "guest" ? (
+          {isGuest ? (
             <User
               className="w-3.5 h-3.5 text-[#2E2620]/55 shrink-0"
               strokeWidth={ICON_STROKE}

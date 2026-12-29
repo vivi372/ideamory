@@ -1,29 +1,32 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
-import { CornerDownRight, ExternalLink, Link2, MoreHorizontal } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { ExternalLink, Link2, MoreHorizontal } from "lucide-react";
+import type { MemoResponseDto } from "@ideamory/api-spec";
+import { isInternalGuideUrl } from "../lib/memo-card.helper";
 import { splitHighlightSegments } from "@/shared/lib/text-utils";
-import type { MemoItem } from "../model/memo.types";
 
 const ICON_STROKE = 1.25;
 
 export interface MemoRowProps {
   /** 스크롤 점프 포커스를 위한 DOM 참조 콜백 */
   rowRef?: (el: HTMLElement | null) => void;
-  /** 모바일 390px 프레임 여부 */
+  /** 모바일 뷰포트 여부 */
   isMobileView: boolean;
-  /** 렌더링할 메모 엔티티 */
-  memo: MemoItem;
+  /** 서버 또는 낙관적 UI에서 전달된 메모 DTO */
+  memo: MemoResponseDto;
+  /** 새로 생성된 메모 진입 애니메이션 여부 */
+  isNew?: boolean;
   /** 검색 결과 하이라이트 키워드 */
   highlightQuery?: string;
   /** Tier 2 의미 검색 결과일 때 표시할 유사도 (0~1) */
   similarityBadge?: number;
-  /** 인라인 `[연결 N]` 각주로 펼칠 연관 메모 목록 */
-  relatedMemos: MemoItem[];
   /** 연관 메모 각주 펼침 여부 */
   isExpanded: boolean;
   /** `[연결 N]` 토글 핸들러 */
   onToggleRelated: () => void;
+  /** 펼쳐진 인라인 연관 메모 각주 슬롯 (FSD 단방향 의존성 준수) */
+  relatedFootnoteSlot?: ReactNode;
   /** 현재 하단 옴니바에서 수정 중인 메모 여부 */
   isEditingTarget: boolean;
   /** 연관 메모 점프 포커스 하이라이트 여부 */
@@ -32,33 +35,32 @@ export interface MemoRowProps {
   onDoubleTapEdit: () => void;
   /** 롱프레스/우클릭/더보기 액션 시트 오픈 핸들러 */
   onLongPress: () => void;
-  /** 펼쳐진 연관 메모 클릭 시 메인 피드 점프 핸들러 */
-  onSelectRelated: (memo: MemoItem) => void;
   /** 링크 미리보기 카드 클릭 핸들러 (`/guide` 등 내부 라우트 이동 지원) */
   onOpenLink?: (url: string) => void;
 }
 
 /**
- * 3-Way AI 상태(`PENDING` / `COMPLETED` / `FAILED`) 배지, 링크 미리보기 카드,
- * 인라인 `[연결 N]` 각주 펼침, 더블탭 수정 및 롱프레스 액션 시트를 지원하는 메모 행 컴포넌트입니다.
+ * `@ideamory/api-spec`의 `MemoResponseDto`를 렌더링하는 V32 메모 행 컴포넌트입니다.
+ * 3-Way AI 상태(`PENDING` / `COMPLETED` / `FAILED`) 배지, OGP 링크 미리보기 카드,
+ * 인라인 `[연결 N]` 각주 슬롯, 더블탭 수정 및 롱프레스 액션 시트를 지원합니다.
  */
 export function MemoRow({
   rowRef,
   isMobileView,
   memo,
+  isNew = false,
   highlightQuery,
   similarityBadge,
-  relatedMemos,
   isExpanded,
   onToggleRelated,
+  relatedFootnoteSlot,
   isEditingTarget,
   isFocusedJumpTarget,
   onDoubleTapEdit,
   onLongPress,
-  onSelectRelated,
   onOpenLink,
 }: MemoRowProps) {
-  const [hasEntered, setHasEntered] = useState<boolean>(() => !memo.isNew);
+  const [hasEntered, setHasEntered] = useState<boolean>(() => !isNew);
   const pressTimerRef = useRef<number | null>(null);
   const longPressedRef = useRef<boolean>(false);
   const lastTapRef = useRef<number>(0);
@@ -71,7 +73,7 @@ export function MemoRow({
   };
 
   useEffect(() => {
-    if (!memo.isNew) {
+    if (!isNew) {
       setHasEntered(true);
       return;
     }
@@ -86,11 +88,12 @@ export function MemoRow({
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
     };
-  }, [memo.isNew]);
+  }, [isNew]);
 
   useEffect(() => clearTimer, []);
 
   const segments = splitHighlightSegments(memo.content, highlightQuery);
+  const relatedCount = memo.relatedCount ?? 0;
 
   return (
     <div
@@ -162,29 +165,36 @@ export function MemoRow({
           </p>
 
           {/* Borderless Tonal Link Preview Card */}
-          {memo.linkPreview && (
+          {memo.ogp && (
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                if (memo.linkPreview?.url) {
-                  onOpenLink?.(memo.linkPreview.url);
+                if (memo.ogp?.targetUrl) {
+                  const target = isInternalGuideUrl(memo.ogp.targetUrl)
+                    ? "/guide"
+                    : memo.ogp.targetUrl;
+                  onOpenLink?.(target);
                 }
               }}
               className="mt-2.5 w-full text-left bg-[#EDE7DC] hover:bg-[#E4DCCE]/80 rounded-xl px-3.5 py-2.5 transition-colors block"
             >
               <div className="text-[13px] font-semibold text-[#2E2620] leading-[18px] truncate">
-                {memo.linkPreview.title}
+                {memo.ogp.title || memo.ogp.targetUrl}
               </div>
-              <p className="mt-1 text-[12px] leading-[17px] text-[#2E2620]/65 line-clamp-2">
-                {memo.linkPreview.description}
-              </p>
+              {memo.ogp.description && (
+                <p className="mt-1 text-[12px] leading-[17px] text-[#2E2620]/65 line-clamp-2">
+                  {memo.ogp.description}
+                </p>
+              )}
               <div className="mt-1.5 text-[11px] text-[#2E2620]/45 flex items-center gap-1 truncate">
                 <ExternalLink
                   className="w-3 h-3 shrink-0"
                   strokeWidth={ICON_STROKE}
                 />
-                <span className="truncate">{memo.linkPreview.domain}</span>
+                <span className="truncate">
+                  {memo.ogp.targetUrl.replace(/^https?:\/\//, "").split("/")[0]}
+                </span>
               </div>
             </button>
           )}
@@ -192,22 +202,18 @@ export function MemoRow({
           {/* Single-Line Meta Row (PENDING / COMPLETED / FAILED) */}
           <div className="mt-2 flex items-center justify-between gap-2 min-h-[20px]">
             <div className="flex items-center gap-2 flex-wrap">
-              {memo.status === "PENDING" ? (
+              {memo.aiStatus === "PENDING" ? (
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#EDE7DC] text-[11px] font-medium text-[#2E2620]/60">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#437273] animate-pulse" />
                   분류 중
                 </span>
-              ) : memo.status === "FAILED" ? (
+              ) : memo.aiStatus === "FAILED" ? (
                 <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#EDE7DC]/75 text-[11px] font-medium text-[#2E2620]/50">
                   미분류
                 </span>
               ) : (
-                <span
-                  className={`inline-flex items-center px-2 py-0.5 rounded bg-[#EDE7DC] text-[11px] font-medium text-[#2E2620]/80 ${
-                    memo.justCategorized ? "animate-badge-pop" : ""
-                  }`}
-                >
-                  {memo.category || "미분류"}
+                <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#EDE7DC] text-[11px] font-medium text-[#2E2620]/80">
+                  {memo.categoryName || "미분류"}
                 </span>
               )}
 
@@ -217,7 +223,7 @@ export function MemoRow({
                 </span>
               )}
 
-              {relatedMemos.length > 0 && (
+              {relatedCount > 0 && (
                 <>
                   <span className="text-[#2E2620]/25 text-[11px]">·</span>
                   <button
@@ -233,7 +239,7 @@ export function MemoRow({
                     }`}
                   >
                     <Link2 className="w-3 h-3" strokeWidth={ICON_STROKE} />
-                    <span>연결 {relatedMemos.length}</span>
+                    <span>연결 {relatedCount}</span>
                   </button>
                 </>
               )}
@@ -255,7 +261,7 @@ export function MemoRow({
           </div>
 
           {/* Smooth CSS grid-template-rows Related Memos Expand */}
-          {relatedMemos.length > 0 && (
+          {relatedCount > 0 && (
             <div
               className={`grid transition-[grid-template-rows,opacity] duration-[340ms] ease-out ${
                 isExpanded
@@ -263,35 +269,7 @@ export function MemoRow({
                   : "grid-rows-[0fr] opacity-0 mt-0"
               }`}
             >
-              <div className="overflow-hidden">
-                <div className="pl-3 border-l border-[#2E2620]/15 space-y-1.5">
-                  {relatedMemos.map((rel) => (
-                    <div
-                      key={rel.id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectRelated(rel);
-                      }}
-                      className="bg-[#EDE7DC]/80 hover:bg-[#EDE7DC] rounded-lg px-2.5 py-2 cursor-pointer transition-colors"
-                    >
-                      <div className="flex items-start gap-1.5">
-                        <CornerDownRight
-                          className="w-3.5 h-3.5 text-[#2E2620]/45 shrink-0 mt-0.5"
-                          strokeWidth={ICON_STROKE}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[12.5px] leading-[18px] text-[#2E2620]/80 line-clamp-2">
-                            {rel.content}
-                          </p>
-                          <span className="mt-0.5 inline-block text-[10.5px] text-[#2E2620]/45">
-                            {rel.category || "미분류"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <div className="overflow-hidden">{relatedFootnoteSlot}</div>
             </div>
           )}
         </article>
