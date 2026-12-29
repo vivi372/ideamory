@@ -6,6 +6,7 @@ use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Runtime, WindowEvent};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
+use tauri_plugin_deep_link::DeepLinkExt;
 
 const TRAY_MENU_SHOW_ID: &str = "tray_show";
 const TRAY_MENU_PIN_ID: &str = "tray_always_on_top";
@@ -162,6 +163,10 @@ pub fn run() {
         ])
         .setup(|app| {
             let handle = app.handle();
+            #[cfg(any(target_os = "windows", target_os = "linux"))]
+            {
+                let _ = handle.deep_link().register_all();
+            }
             let prefs = load_prefs(handle);
             let autostart_enabled = handle.autolaunch().is_enabled().unwrap_or(false);
 
