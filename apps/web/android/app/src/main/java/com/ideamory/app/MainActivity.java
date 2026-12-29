@@ -5,6 +5,7 @@ import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsetsController;
@@ -38,6 +39,7 @@ public class MainActivity extends BridgeActivity {
             WebView webView = getBridge().getWebView();
             if (webView != null) {
                 webView.addJavascriptInterface(new OrientationBridge(), "AndroidOrientationBridge");
+                webView.addJavascriptInterface(new HapticBridge(), "AndroidHapticBridge");
             }
             getBridge().addWebViewListener(new WebViewListener() {
                 @Override
@@ -196,6 +198,20 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void setScreenOrientationPortrait() {
             runOnUiThread(() -> setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+        }
+    }
+
+    private class HapticBridge {
+        @JavascriptInterface
+        public void triggerTick() {
+            runOnUiThread(() -> {
+                if (getBridge() != null && getBridge().getWebView() != null) {
+                    getBridge().getWebView().performHapticFeedback(
+                        HapticFeedbackConstants.CLOCK_TICK,
+                        HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
+                    );
+                }
+            });
         }
     }
 }

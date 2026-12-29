@@ -53,7 +53,7 @@ export function useMockDrawerSwipe({
       const frameRect = appFrameRef.current?.getBoundingClientRect();
       const frameWidth = frameRect?.width || 390;
       const localX = frameRect ? e.clientX - frameRect.left : e.clientX;
-      const isLeftEdge = localX <= 28;
+      const isLeftEdge = localX <= 44;
 
       if (isGraphMode && drawerProgressRef.current === 0 && !isLeftEdge) {
         return;
@@ -93,12 +93,12 @@ export function useMockDrawerSwipe({
         const dy = ev.clientY - startY;
 
         if (intent === "none") {
-          if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-          if (Math.abs(dx) > Math.abs(dy) * 1.15) {
-            if (
-              (startProgress === 0 && dx > 0) ||
-              (startProgress > 0 && dx < 0)
-            ) {
+          if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+          const isOpening = startProgress === 0 && dx > 0;
+          const isClosing = startProgress > 0 && dx < 0;
+          const ratio = isOpening ? 0.85 : 0.95;
+          if (Math.abs(dx) > Math.abs(dy) * ratio) {
+            if (isOpening || isClosing) {
               intent = "horizontal";
               setIsDrawerDragging(true);
             } else {
@@ -131,11 +131,11 @@ export function useMockDrawerSwipe({
         if (intent === "horizontal") {
           setIsDrawerDragging(false);
           const snapTarget =
-            velocity > 0.3
+            velocity > 0.22
               ? 1
-              : velocity < -0.3
+              : velocity < -0.22
                 ? 0
-                : drawerProgressRef.current >= 0.35
+                : drawerProgressRef.current >= 0.28
                   ? 1
                   : 0;
           updateDrawerProgress(snapTarget);
