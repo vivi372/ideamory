@@ -1,5 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
+import { isTauri } from "./tauri-bridge";
 
 /**
  * 안드로이드 네이티브 웹뷰(또는 Capacitor 브릿지)와 통신하기 위한
@@ -54,7 +55,7 @@ export function isBrowserClient(): boolean {
  * 현재 환경이 Capacitor 네이티브 앱 컨텍스트(Android 등)인지 확인합니다.
  */
 export function isCapacitorNative(): boolean {
-  if (!isBrowserClient()) {
+  if (!isBrowserClient() || isTauri()) {
     return false;
   }
   try {
@@ -69,7 +70,7 @@ export function isCapacitorNative(): boolean {
  * PC에서는 Enter=저장 / Shift+Enter=줄바꿈, 모바일에서는 Enter=줄바꿈 / 버튼=저장으로 분리할 때 사용합니다.
  */
 export function isMobileTouchDevice(): boolean {
-  if (!isBrowserClient()) {
+  if (!isBrowserClient() || isTauri()) {
     return false;
   }
   if (isCapacitorNative()) {
@@ -140,7 +141,7 @@ export function formatShareDraftText(payload: ShareTargetPayload): string {
  * 정상 진입 시(Fast-Path) 안드로이드 네이티브 스플래시 화면을 0ms 지연 없이 즉시 닫습니다.
  */
 export function dismissAndroidNativeSplash(): void {
-  if (!isBrowserClient()) {
+  if (!isBrowserClient() || isTauri()) {
     return;
   }
   try {
@@ -155,7 +156,7 @@ export function dismissAndroidNativeSplash(): void {
  * 네이티브 브릿지가 없는 일반 웹/Capacitor 환경에서는 false를 반환해 웹 토스트 폴백을 유도합니다.
  */
 export function tryShowNativeExitToast(message: string): boolean {
-  if (!isBrowserClient()) {
+  if (!isBrowserClient() || isTauri()) {
     return false;
   }
   try {
@@ -174,7 +175,7 @@ export function tryShowNativeExitToast(message: string): boolean {
  * 커스텀 `AndroidBridge.finishApp()`을 우선 호출하고, Capacitor 네이티브 환경이면 `App.exitApp()`을 실행합니다.
  */
 export function exitAndroidApp(): void {
-  if (!isBrowserClient()) {
+  if (!isBrowserClient() || isTauri()) {
     return;
   }
   try {
@@ -194,7 +195,7 @@ export function exitAndroidApp(): void {
  * 지식망 모드 진입 시 안드로이드 네이티브 화면의 가로/세로 자동 회전을 허용합니다.
  */
 export function setScreenOrientationAuto(): void {
-  if (!isBrowserClient()) {
+  if (!isBrowserClient() || isTauri()) {
     return;
   }
   try {
@@ -219,7 +220,7 @@ export function setScreenOrientationAuto(): void {
  * 캐시(타임라인) 모드 복귀 시 안드로이드 네이티브 화면을 세로 모드로 고정합니다.
  */
 export function setScreenOrientationPortrait(): void {
-  if (!isBrowserClient()) {
+  if (!isBrowserClient() || isTauri()) {
     return;
   }
   try {

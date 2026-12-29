@@ -31,6 +31,9 @@ async function bootstrap() {
     "http://localhost",
     "https://localhost",
     "capacitor://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "tauri://localhost",
   ];
   const allowedOrigins = Array.from(new Set([...configuredOrigins, ...defaultOrigins]));
   // 로컬 개발 환경에서 안드로이드 실기기·에뮬레이터의 사설 LAN IP 접속을 허용하기 위한 패턴

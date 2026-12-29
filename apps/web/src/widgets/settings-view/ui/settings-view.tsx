@@ -31,6 +31,7 @@ import {
 } from "@/shared/lib/byok-storage";
 import { ApiClientError } from "@/shared/api";
 import { normalizeCategoryName } from "@/shared/lib/text-utils";
+import { DesktopAppSettingsSection } from "./desktop-app-settings-section";
 
 const ICON_STROKE = 1.25;
 
@@ -582,6 +583,9 @@ export function SettingsView({
           />
         </button>
       </section>
+
+      {/* 5. 데스크톱 앱 설정 (Tauri 환경에서만 조건부 노출) */}
+      <DesktopAppSettingsSection showToast={showToast} />
     </main>
   );
 }
