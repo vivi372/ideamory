@@ -53,7 +53,7 @@ export function useMockDrawerSwipe({
       const frameRect = appFrameRef.current?.getBoundingClientRect();
       const frameWidth = frameRect?.width || 390;
       const localX = frameRect ? e.clientX - frameRect.left : e.clientX;
-      const isLeftEdge = localX <= 44;
+      const isLeftEdge = localX <= 48;
 
       if (isGraphMode && drawerProgressRef.current === 0 && !isLeftEdge) {
         return;
@@ -74,11 +74,13 @@ export function useMockDrawerSwipe({
 
       const startX = e.clientX;
       const startY = e.clientY;
+      const startTime = performance.now();
       const startProgress = drawerProgressRef.current;
       let intent: "none" | "horizontal" | "vertical" = "none";
       let lastX = e.clientX;
-      let lastTime = performance.now();
+      let lastTime = startTime;
       let velocity = 0;
+      let lastDx = 0;
 
       const cleanup = () => {
         window.removeEventListener("pointermove", onWindowPointerMove);
@@ -93,10 +95,10 @@ export function useMockDrawerSwipe({
         const dy = ev.clientY - startY;
 
         if (intent === "none") {
-          if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+          if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
           const isOpening = startProgress === 0 && dx > 0;
           const isClosing = startProgress > 0 && dx < 0;
-          const ratio = isOpening ? 0.85 : 0.95;
+          const ratio = isOpening ? (isLeftEdge ? 0.5 : 0.65) : 0.9;
           if (Math.abs(dx) > Math.abs(dy) * ratio) {
             if (isOpening || isClosing) {
               intent = "horizontal";
@@ -120,6 +122,7 @@ export function useMockDrawerSwipe({
           velocity = (ev.clientX - lastX) / dt;
           lastX = ev.clientX;
           lastTime = now;
+          lastDx = dx;
 
           const next = Math.max(0, Math.min(1, startProgress + dx / frameWidth));
           updateDrawerProgress(next);
@@ -130,14 +133,22 @@ export function useMockDrawerSwipe({
         cleanup();
         if (intent === "horizontal") {
           setIsDrawerDragging(false);
+          const totalElapsed = Math.max(1, performance.now() - startTime);
+          const avgVelocity = lastDx / totalElapsed;
+          const effectiveVelocity =
+            Math.abs(velocity) >= Math.abs(avgVelocity) ? velocity : avgVelocity;
           const snapTarget =
-            velocity > 0.22
-              ? 1
-              : velocity < -0.22
+            startProgress === 0
+              ? effectiveVelocity > 0.15 ||
+                lastDx >= 48 ||
+                drawerProgressRef.current >= 0.18
+                ? 1
+                : 0
+              : effectiveVelocity < -0.18 ||
+                  lastDx <= -56 ||
+                  drawerProgressRef.current < 0.72
                 ? 0
-                : drawerProgressRef.current >= 0.28
-                  ? 1
-                  : 0;
+                : 1;
           updateDrawerProgress(snapTarget);
         }
       };
