@@ -16,6 +16,9 @@ export {
 export { useAndroidShareTarget } from "./use-android-share-target";
 export {
   DEFAULT_DESKTOP_SHORTCUT,
+  TAURI_CLIPBOARD_URL_EVENT,
+  TAURI_DESKTOP_PREFS_EVENT,
+  TAURI_FOCUS_OMNIBAR_EVENT,
   getTauriAlwaysOnTop,
   hideTauriToTray,
   isTauri,
@@ -33,6 +36,7 @@ export {
   subscribeTauriEvent,
   subscribeTauriFocusChange,
   toggleTauriWindowVisibility,
+  triggerTauriShortcutAction,
   unregisterTauriGlobalShortcut,
   writeDesktopPreferences,
   type DesktopAppPreferences,

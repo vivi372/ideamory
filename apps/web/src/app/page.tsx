@@ -37,14 +37,12 @@ import { queryKeys } from "@/shared/api";
 import { STORAGE_KEYS } from "@/shared/config/storage-keys";
 import { useFeedbackStore } from "@/shared/lib/feedback/use-feedback";
 import {
+  TAURI_CLIPBOARD_URL_EVENT,
+  TAURI_FOCUS_OMNIBAR_EVENT,
   isTauri,
   resizeTauriForViewMode,
   useAndroidShareTarget,
 } from "@/shared/lib/native-bridge";
-import {
-  TAURI_CLIPBOARD_URL_EVENT,
-  TAURI_FOCUS_OMNIBAR_EVENT,
-} from "@/widgets/desktop-shell";
 import { triggerMechanicalTick } from "@/shared/lib/sound-tick";
 import { readClientStorage, writeClientStorage } from "@/shared/lib/storage";
 import { generateUuidV7 } from "@/shared/lib/uuid-v7";

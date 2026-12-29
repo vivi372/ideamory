@@ -3,6 +3,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Minus, Pin, X } from "lucide-react";
 import {
+  TAURI_CLIPBOARD_URL_EVENT,
+  TAURI_DESKTOP_PREFS_EVENT,
+  TAURI_FOCUS_OMNIBAR_EVENT,
   getTauriAlwaysOnTop,
   hideTauriToTray,
   isTauri,
@@ -14,13 +17,10 @@ import {
   startTauriWindowDragging,
   subscribeTauriEvent,
   subscribeTauriFocusChange,
-  toggleTauriWindowVisibility,
+  triggerTauriShortcutAction,
   unregisterTauriGlobalShortcut,
+  writeDesktopPreferences,
 } from "@/shared/lib/native-bridge";
-
-export const TAURI_FOCUS_OMNIBAR_EVENT = "ideamory:focus-omnibar";
-export const TAURI_CLIPBOARD_URL_EVENT = "ideamory:desktop-clipboard-url";
-export const TAURI_DESKTOP_PREFS_EVENT = "ideamory:desktop-prefs-changed";
 
 interface TauriDesktopShellProps {
   children: ReactNode;
@@ -64,24 +64,16 @@ export function TauriDesktopShell({ children }: TauriDesktopShellProps) {
       }
     };
 
-    const handleShortcutTrigger = () => {
-      void toggleTauriWindowVisibility().then((opened) => {
-        if (opened) {
-          window.dispatchEvent(new CustomEvent(TAURI_FOCUS_OMNIBAR_EVENT));
-          void dispatchClipboardCheck();
-        }
-      });
-    };
+    void registerTauriGlobalShortcut(
+      activeShortcut,
+      triggerTauriShortcutAction
+    ).catch(() => undefined);
 
     void getTauriAlwaysOnTop().then((pinned) => {
       if (!isDisposed) {
         setAlwaysOnTop(pinned);
       }
     });
-
-    void registerTauriGlobalShortcut(activeShortcut, handleShortcutTrigger).catch(
-      () => undefined
-    );
 
     void subscribeTauriFocusChange((focused) => {
       setIsFocused(focused);
@@ -127,9 +119,20 @@ export function TauriDesktopShell({ children }: TauriDesktopShellProps) {
         const prev = activeShortcut;
         activeShortcut = nextPrefs.globalShortcut;
         void unregisterTauriGlobalShortcut(prev).then(() =>
-          registerTauriGlobalShortcut(activeShortcut, handleShortcutTrigger).catch(
-            () => undefined
-          )
+          registerTauriGlobalShortcut(
+            activeShortcut,
+            triggerTauriShortcutAction
+          ).catch(async () => {
+            activeShortcut = prev;
+            writeDesktopPreferences({
+              ...nextPrefs,
+              globalShortcut: prev,
+            });
+            await registerTauriGlobalShortcut(
+              prev,
+              triggerTauriShortcutAction
+            ).catch(() => undefined);
+          })
         );
       }
     };

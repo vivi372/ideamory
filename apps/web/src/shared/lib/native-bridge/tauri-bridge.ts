@@ -18,6 +18,9 @@ import {
 import { openUrl as openExternalBrowserUrl } from "@tauri-apps/plugin-opener";
 
 export const DEFAULT_DESKTOP_SHORTCUT = "CommandOrControl+Shift+I";
+export const TAURI_FOCUS_OMNIBAR_EVENT = "ideamory:focus-omnibar";
+export const TAURI_CLIPBOARD_URL_EVENT = "ideamory:desktop-clipboard-url";
+export const TAURI_DESKTOP_PREFS_EVENT = "ideamory:desktop-prefs-changed";
 const DESKTOP_PREFS_STORAGE_KEY = "ideamory_desktop_prefs";
 const DEFAULT_WIDGET_SIZE = { width: 400, height: 760 } as const;
 const GRAPH_WIDGET_SIZE = { width: 760, height: 560 } as const;
@@ -234,6 +237,24 @@ export async function toggleTauriWindowVisibility(): Promise<boolean> {
   await win.show();
   await win.setFocus();
   return true;
+}
+
+/**
+ * 글로벌 단축키 트리거 시 창을 토글하고, 창이 열렸을 때 옴니바 포커스 및 클립보드 URL 감지를 요청합니다.
+ */
+export function triggerTauriShortcutAction(): void {
+  void toggleTauriWindowVisibility().then(async (opened) => {
+    if (!opened || typeof window === "undefined") {
+      return;
+    }
+    window.dispatchEvent(new CustomEvent(TAURI_FOCUS_OMNIBAR_EVENT));
+    const url = await readTauriClipboardUrl();
+    if (url) {
+      window.dispatchEvent(
+        new CustomEvent<string>(TAURI_CLIPBOARD_URL_EVENT, { detail: url })
+      );
+    }
+  });
 }
 
 /**

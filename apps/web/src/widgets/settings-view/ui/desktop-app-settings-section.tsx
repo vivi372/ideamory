@@ -4,21 +4,17 @@ import { useEffect, useState } from "react";
 import { Monitor } from "lucide-react";
 import {
   DEFAULT_DESKTOP_SHORTCUT,
+  TAURI_DESKTOP_PREFS_EVENT,
   isTauri,
   isTauriAutostartEnabled,
   readDesktopPreferences,
   registerTauriGlobalShortcut,
   setTauriAutostartEnabled,
   subscribeTauriEvent,
-  toggleTauriWindowVisibility,
+  triggerTauriShortcutAction,
   unregisterTauriGlobalShortcut,
   writeDesktopPreferences,
 } from "@/shared/lib/native-bridge";
-import {
-  TAURI_CLIPBOARD_URL_EVENT,
-  TAURI_DESKTOP_PREFS_EVENT,
-  TAURI_FOCUS_OMNIBAR_EVENT,
-} from "@/widgets/desktop-shell";
 
 const ICON_STROKE = 1.25;
 
@@ -136,18 +132,10 @@ export function DesktopAppSettingsSection({
 
     setIsUpdatingShortcut(true);
     const prev = appliedShortcut;
-    const noopTrigger = () => {
-      void toggleTauriWindowVisibility().then((opened) => {
-        if (opened) {
-          window.dispatchEvent(new CustomEvent(TAURI_FOCUS_OMNIBAR_EVENT));
-          window.dispatchEvent(new CustomEvent(TAURI_CLIPBOARD_URL_EVENT));
-        }
-      });
-    };
 
     try {
       await unregisterTauriGlobalShortcut(prev);
-      await registerTauriGlobalShortcut(candidate, noopTrigger);
+      await registerTauriGlobalShortcut(candidate, triggerTauriShortcutAction);
       await unregisterTauriGlobalShortcut(candidate);
 
       writeDesktopPreferences({
@@ -158,7 +146,10 @@ export function DesktopAppSettingsSection({
       window.dispatchEvent(new CustomEvent(TAURI_DESKTOP_PREFS_EVENT));
       showToast(`글로벌 단축키가 ${candidate}로 변경되었습니다.`);
     } catch {
-      // 신규 단축키 등록 실패 시 이전 단축키 복원
+      // 신규 단축키 등록 실패 시 해제했던 이전 단축키를 OS에 즉시 복원
+      await registerTauriGlobalShortcut(prev, triggerTauriShortcutAction).catch(
+        () => undefined
+      );
       writeDesktopPreferences({
         blurOpacityEnabled,
         globalShortcut: prev,
