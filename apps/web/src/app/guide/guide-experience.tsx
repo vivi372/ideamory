@@ -1,98 +1,83 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
-import { isCapacitorNative } from "@/shared/lib/native-bridge";
-import { GuideFeatureSections } from "./_components/guide-feature-sections";
+import { ArrowLeft, Smartphone, Sparkles } from "lucide-react";
+import { IdeamoryWordmark } from "@/shared/ui";
 import { GuideHero } from "./_components/guide-hero";
+import { GuideFeatureSections } from "./_components/guide-feature-sections";
 
 /**
  * Ideamory 온보딩 인터랙티브 사용 가이드 조합 컴포넌트입니다.
- * 상단 Sticky Header, Hero 데모, 5대 기능 섹션, 하단 플로팅 CTA를 조합하여 렌더링합니다.
- *
- * @returns 가이드 페이지 JSX 엘리먼트
+ * V32 Warm Paper & Espresso Ink 디자인 시스템으로 구성됩니다.
  */
 export default function GuideExperience() {
   const router = useRouter();
 
-  /**
-   * 기존 Ideamory 인스턴스로 자연스럽게 복귀합니다.
-   * - 외부 새 탭(`window.opener`)으로 열린 웹 가이드인 경우 탭을 닫아 원래 탭으로 돌아갑니다.
-   * - 동일 앱/탭 내부에서 이동한 경우 히스토리 뒤로가기 또는 메인 타임라인으로 복귀합니다.
-   */
-  const handleReturnToApp = (options?: { focusCapture?: boolean }) => {
-    const targetUrl = options?.focusCapture ? "/?focus=capture#capture" : "/";
-
-    if (typeof window !== "undefined" && isCapacitorNative()) {
-      window.location.assign(targetUrl);
-      return;
-    }
-
-    if (
-      typeof window !== "undefined" &&
-      window.opener &&
-      !window.opener.closed
-    ) {
+  const handleReturnToApp = () => {
+    if (window.opener && !window.opener.closed) {
+      window.opener.focus();
       window.close();
-      // 브라우저 보안 정책으로 window.close()가 차단된 경우에만 현재 탭에서 메인으로 폴백
-      window.setTimeout(() => {
-        if (!window.closed) {
-          router.replace(targetUrl);
-        }
-      }, 120);
       return;
     }
-
-    router.replace(targetUrl);
+    router.push("/");
   };
 
   return (
-    <main className="guide-page">
-      <header className="guide-header">
+    <div className="min-h-[100dvh] bg-[#F7F3EC] text-[#2E2620] flex flex-col">
+      <header className="sticky top-0 z-20 h-12 bg-[#F7F3EC]/95 backdrop-blur-sm border-b border-[#2E2620]/[0.07] px-4 flex items-center justify-between">
         <button
           type="button"
-          className="guide-back"
-          onClick={() => handleReturnToApp()}
+          onClick={handleReturnToApp}
           aria-label="메인 타임라인으로 돌아가기"
+          className="p-1.5 -ml-1.5 text-[#2E2620]/65 hover:text-[#2E2620] transition-colors"
         >
-          <ArrowLeft size={19} />
+          <ArrowLeft className="w-[18px] h-[18px]" strokeWidth={1.5} />
         </button>
+
         <button
           type="button"
-          className="guide-brand"
-          onClick={() => handleReturnToApp()}
+          onClick={handleReturnToApp}
           aria-label="Ideamory 메인으로 돌아가기"
+          className="flex items-center"
         >
-          <img src="/ideamory-logo.png" alt="Ideamory 로고" />
-          <span>IDEAMORY</span>
+          <IdeamoryWordmark className="h-[20px] w-auto" />
         </button>
-        <span className="guide-header-label">QUICK GUIDE</span>
+
+        <span className="text-[10.5px] font-semibold tracking-[0.08em] text-[#437273] uppercase">
+          GUIDE
+        </span>
       </header>
 
-      <div className="guide-content">
+      <main className="flex-1 w-full max-w-2xl mx-auto px-4 pb-16">
         <GuideHero />
         <GuideFeatureSections />
 
-        <section className="guide-closing">
-          <Sparkles size={19} />
-          <p>
+        <section className="mt-8 bg-[#FDFBF7] border border-[#2E2620]/10 rounded-3xl p-6 text-center space-y-4">
+          <Sparkles className="w-5 h-5 text-[#437273] mx-auto" strokeWidth={1.5} />
+          <p className="font-editorial text-[17px] leading-[26px] text-[#2E2620]">
             생각이 떠오르면,
             <br />
-            <strong>그 순간에 담아두세요.</strong>
+            <span className="text-[#437273]">나머지는 Ideamory가 이어갈게요.</span>
           </p>
-          <span>나머지는 Ideamory가 이어갈게요.</span>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={handleReturnToApp}
+              className="w-full sm:w-auto h-10 px-6 rounded-full bg-[#2E2620] text-[#FDFBF7] text-[13px] font-medium hover:bg-[#2E2620]/90 active:scale-[0.98] transition-all"
+            >
+              지금 메모 시작하기
+            </button>
+            <Link
+              href="/download"
+              className="w-full sm:w-auto h-10 px-5 rounded-full bg-[#EDE7DC]/80 border border-[#2E2620]/10 text-[#2E2620] text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#EDE7DC] transition-colors"
+            >
+              <Smartphone className="w-3.5 h-3.5 text-[#437273]" strokeWidth={1.5} />
+              <span>Android 앱 받기</span>
+            </Link>
+          </div>
         </section>
-      </div>
-
-      <div className="guide-cta-wrap">
-        <button
-          type="button"
-          className="guide-cta"
-          onClick={() => handleReturnToApp({ focusCapture: true })}
-        >
-          메모 남기러 돌아가기 <ArrowRight size={17} />
-        </button>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
