@@ -72,6 +72,7 @@ export function useMockDrawerSwipe({
         cleanupRef.current();
       }
 
+      const activePointerId = e.pointerId;
       const startX = e.clientX;
       const startY = e.clientY;
       const startTime = performance.now();
@@ -84,21 +85,29 @@ export function useMockDrawerSwipe({
 
       const cleanup = () => {
         window.removeEventListener("pointermove", onWindowPointerMove);
+        window.removeEventListener("touchmove", onWindowTouchMove);
         window.removeEventListener("pointerup", onWindowPointerEnd);
         window.removeEventListener("pointercancel", onWindowPointerEnd);
         window.removeEventListener("blur", onWindowPointerEnd);
         cleanupRef.current = null;
       };
 
+      const onWindowTouchMove = (ev: TouchEvent) => {
+        if (intent === "horizontal" && ev.cancelable) {
+          ev.preventDefault();
+        }
+      };
+
       const onWindowPointerMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== activePointerId) return;
         const dx = ev.clientX - startX;
         const dy = ev.clientY - startY;
 
         if (intent === "none") {
-          if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+          if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
           const isOpening = startProgress === 0 && dx > 0;
           const isClosing = startProgress > 0 && dx < 0;
-          const ratio = isOpening ? (isLeftEdge ? 0.5 : 0.7) : 0.9;
+          const ratio = isOpening ? (isLeftEdge ? 0.5 : 0.65) : 0.6;
           if (Math.abs(dx) > Math.abs(dy) * ratio) {
             if (isOpening || isClosing) {
               intent = "horizontal";
@@ -158,6 +167,9 @@ export function useMockDrawerSwipe({
       };
 
       window.addEventListener("pointermove", onWindowPointerMove, {
+        passive: false,
+      });
+      window.addEventListener("touchmove", onWindowTouchMove, {
         passive: false,
       });
       window.addEventListener("pointerup", onWindowPointerEnd);
