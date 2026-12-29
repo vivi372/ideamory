@@ -8,11 +8,20 @@ export function triggerMechanicalTick(
   audioCtxRef: { current: AudioContext | null },
 ): void {
   try {
-    if (
-      typeof navigator !== "undefined" &&
-      typeof navigator.vibrate === "function"
-    ) {
-      navigator.vibrate(8);
+    if (typeof window !== "undefined") {
+      const hapticBridge = (
+        window as unknown as {
+          AndroidHapticBridge?: { triggerTick?: () => void };
+        }
+      ).AndroidHapticBridge;
+      if (typeof hapticBridge?.triggerTick === "function") {
+        hapticBridge.triggerTick();
+      } else if (
+        typeof navigator !== "undefined" &&
+        typeof navigator.vibrate === "function"
+      ) {
+        navigator.vibrate(18);
+      }
     }
   } catch {
     // 진동 미지원 환경 무시
