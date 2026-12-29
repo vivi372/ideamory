@@ -1,9 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 @import url("https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.min.css");
 
 :root { --navy: #071a30; --ink: #0b2038; --muted: #75869b; --cyan: #28d4e8; --line: #e6edf3; --soft: #f6f9fc; }
 * { box-sizing: border-box; }
 html { background: #f8fbfd; }
-body { margin: 0; background: #f8fbfd; color: var(--ink); font-family: 'Wanted Sans Variable', 'Wanted Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+body { margin: 0; background: #f8fbfd; color: var(--ink); font-family: 'IBM Plex Sans KR', 'Malgun Gothic', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
 button, input, textarea { font: inherit; }
 button { cursor: pointer; }
 .ideamory-shell { min-height: 100vh; position: relative; overflow-x: hidden; overflow-y: visible; background: radial-gradient(circle at 50% 6%, rgba(227,248,252,.9), transparent 32%), #f8fbfd; }
@@ -858,4 +862,183 @@ html, body { background: var(--bg); color: var(--text); }
 
 .guide-ai-briefing-list strong {
   color: #F5EFE6;
+}
+
+/* ==========================================================================
+   Ideamory V32 Warm Paper & Espresso Ink Visual System
+   ========================================================================== */
+
+.font-editorial {
+  font-family: "Hahmlet", Georgia, serif;
+}
+
+.font-body {
+  font-family: "IBM Plex Sans KR", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.tactile-card {
+  background-color: #FDFBF7;
+  border: 1px solid rgba(46, 38, 32, 0.08);
+  box-shadow: 0 3px 0 #2E2620;
+}
+
+.tactile-press {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tactile-press:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #2E2620;
+}
+
+@keyframes memoSlideIn {
+  0% { opacity: 0; transform: translateY(-10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.animate-memo-in {
+  animation: memoSlideIn 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes badgePop {
+  0% { transform: scale(0.76); opacity: 0.35; background-color: #96BCBC; color: #234344; }
+  55% { transform: scale(1.12); opacity: 1; background-color: #CFE2E2; color: #234344; }
+  100% { transform: scale(1); opacity: 1; background-color: #EDE7DC; color: rgba(46, 38, 32, 0.8); }
+}
+.animate-badge-pop {
+  animation: badgePop 620ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes pillSpringUp {
+  0% { opacity: 0; transform: translateY(22px) scale(0.88); }
+  62% { opacity: 1; transform: translateY(-2px) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-pill-up {
+  animation: pillSpringUp 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sheetSlideUp {
+  0% { transform: translateY(100%); }
+  100% { transform: translateY(0); }
+}
+@keyframes sheetSlideDown {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(100%); }
+}
+.animate-sheet-up {
+  animation: sheetSlideUp 380ms cubic-bezier(0.19, 1, 0.22, 1) forwards;
+}
+.animate-sheet-down {
+  animation: sheetSlideDown 260ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes modalPopIn {
+  0% { opacity: 0; transform: translateY(14px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes modalPopOut {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(10px) scale(0.96); }
+}
+.animate-modal-in {
+  animation: modalPopIn 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-modal-out {
+  animation: modalPopOut 220ms ease-in forwards;
+}
+
+@keyframes backdropFadeIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes backdropFadeOut {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.animate-backdrop-in {
+  animation: backdropFadeIn 320ms ease-out forwards;
+}
+.animate-backdrop-out {
+  animation: backdropFadeOut 240ms ease-in forwards;
+}
+
+@keyframes countRollUp {
+  0% { opacity: 0; transform: translateY(7px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.animate-count-roll {
+  animation: countRollUp 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes jellySettle {
+  0% { transform: scale(1, 1); }
+  28% { transform: scale(1.13, 0.87); }
+  56% { transform: scale(0.95, 1.06); }
+  80% { transform: scale(1.03, 0.98); }
+  100% { transform: scale(1, 1); }
+}
+.animate-jelly-settle {
+  animation: jellySettle 580ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes inkDotBounce {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.35; }
+  40% { transform: translateY(-4px); opacity: 1; }
+}
+.ink-dot-1 { animation: inkDotBounce 1.35s infinite ease-in-out 0ms; }
+.ink-dot-2 { animation: inkDotBounce 1.35s infinite ease-in-out 180ms; }
+.ink-dot-3 { animation: inkDotBounce 1.35s infinite ease-in-out 360ms; }
+
+@keyframes aiHairline {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+.animate-ai-hairline {
+  animation: aiHairline 1.6s infinite ease-in-out;
+}
+
+/* Disable text selection & element drag across Ideamory (keep inputs editable) */
+.ideamory-root,
+.ideamory-root * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+.ideamory-root input,
+.ideamory-root textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Ultra-Subtle 3px Arrowless Scrollbar */
+.ideamory-root *::-webkit-scrollbar {
+  width: 3px;
+  height: 3px;
+}
+.ideamory-root *::-webkit-scrollbar-button,
+.ideamory-root *::-webkit-scrollbar-button:single-button,
+.ideamory-root *::-webkit-scrollbar-button:start:decrement,
+.ideamory-root *::-webkit-scrollbar-button:end:increment {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.ideamory-root *::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ideamory-root *::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 9999px;
+}
+.ideamory-root *:hover::-webkit-scrollbar-thumb {
+  background: rgba(46, 38, 32, 0.14);
+}
+.ideamory-root *::-webkit-scrollbar-corner {
+  background: transparent;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .ideamory-root * {
+    scrollbar-width: none;
+  }
 }

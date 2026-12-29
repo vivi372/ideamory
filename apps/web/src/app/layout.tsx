@@ -6,13 +6,16 @@ import { BackButtonProvider } from "./providers/back-button-provider";
 import { FeedbackProvider } from "./providers/feedback-provider";
 import { QueryProvider } from "./providers/query-provider";
 
+const GOOGLE_FONTS_HREF =
+  "https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap";
+
 export const metadata: Metadata = {
   title: "Ideamory — 생각을 담는 기억 캐시",
   description:
     "떠오른 순간, 정리하지 말고 그대로. Ideamory는 당신의 생각을 위한 초경량 메모 서비스입니다.",
   icons: {
-    icon: [{ url: "/ideamory-app-icon.jpg", type: "image/jpeg" }],
-    apple: "/ideamory-app-icon.jpg",
+    icon: [{ url: "/ideamory-app-icon.png", type: "image/png" }],
+    apple: "/ideamory-app-icon.png",
   },
   openGraph: {
     title: "Ideamory — 생각을 담는 기억 캐시",
@@ -23,15 +26,15 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  colorScheme: "dark",
-  themeColor: "#121110",
+  colorScheme: "light",
+  themeColor: "#F7F3EC",
 };
 
 /**
  * Ideamory 루트 레이아웃입니다.
- * 퍼블리싱 다크 비주얼 시스템(`globals.css`), TanStack Query(`QueryProvider`),
- * 브랜드 오프라인 안내 바운더리(`OfflineBoundary`), 전역 피드백(`FeedbackProvider`),
- * 안드로이드 물리 뒤로가기 계층 제어(`BackButtonProvider`)를 최상단에 결합합니다.
+ * Google Fonts CSS(`Hahmlet` / `IBM Plex Sans KR`)로 한글 전체 유니코드 범위를 로드하고,
+ * TanStack Query(`QueryProvider`), 브랜드 오프라인 안내 바운더리(`OfflineBoundary`),
+ * 전역 피드백(`FeedbackProvider`), 안드로이드 물리 뒤로가기 계층 제어(`BackButtonProvider`)를 결합합니다.
  *
  * @param props 페이지 children
  * @returns HTML 루트 문서
@@ -39,7 +42,16 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko">
-      <body className="antialiased">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link rel="stylesheet" href={GOOGLE_FONTS_HREF} />
+      </head>
+      <body className="font-body">
         <QueryProvider>
           <FeedbackProvider>
             <OfflineBoundary>

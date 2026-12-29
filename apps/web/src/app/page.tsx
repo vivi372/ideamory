@@ -1,93 +1,614 @@
 "use client";
 
-import { useEffect } from "react";
-import { Menu } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import type {
+  MemoResponseDto,
+  MergeSuggestionResponseDto,
+} from "@ideamory/api-spec";
+import { fetchMemosApi } from "@/entities/memo";
 import {
-  LegalWebviewModal,
-  SidebarDrawer,
-  SocialLinkModal,
+  AuthLinkSheet,
+  LegalOverlayView,
   SocialLinkOverlay,
   useAuthDrawer,
   useGuestBootstrap,
+  useMockDrawerSwipe,
 } from "@/features/auth-drawer";
-import { CategoryPickerSheet } from "@/features/category-picker";
-import { McpKeySheet, useMcpKeySheetStore } from "@/features/mcp-keys";
-import { CaptureInput } from "@/features/memo-capture";
 import {
-  AiBriefingCard,
-  AiSearchIdle,
-  AiSearchSkeleton,
-  FocusHeader,
-  useAiSearch,
-} from "@/features/memo-search";
+  fetchMergeSuggestionsListApi,
+  useMergeCategory,
+} from "@/features/category-merge";
+import { useAssignCategory } from "@/features/category-picker";
 import {
-  GraphThresholdPill,
-  ViewModeToggle,
-  useViewModeStore,
-} from "@/features/view-mode";
+  MemoActionSheet,
+  useActionSheetStore,
+} from "@/features/memo-actions";
+import {
+  useCreateMemo,
+  useOmnibarStore,
+  type OmnibarMode,
+} from "@/features/memo-capture";
+import { useUpdateMemo } from "@/features/memo-edit";
+import { useAiSearch, useHybridSearch } from "@/features/memo-search";
+import { useRestoreMemo, useSoftDeleteMemo } from "@/features/memo-trash";
+import { queryKeys } from "@/shared/api";
+import { STORAGE_KEYS } from "@/shared/config/storage-keys";
+import { useFeedbackStore } from "@/shared/lib/feedback/use-feedback";
+import { useAndroidShareTarget } from "@/shared/lib/native-bridge";
+import { triggerMechanicalTick } from "@/shared/lib/sound-tick";
+import { readClientStorage, writeClientStorage } from "@/shared/lib/storage";
+import { generateUuidV7 } from "@/shared/lib/uuid-v7";
 import { useAiModeStore } from "@/shared/model/ai-mode-store";
-import { AiSourceCardList } from "@/widgets/ai-briefing";
-import { SearchBar } from "@/widgets/header";
-import { KnowledgeGraphView } from "@/widgets/knowledge-graph";
-import { MemoTimeline } from "@/widgets/memo-timeline";
+import { useViewStore } from "@/shared/model/view-store";
+import { PaperLoadingOverlay } from "@/shared/ui/paper-loading-overlay";
+import { EditorialKnowledgeGraphView } from "@/widgets/knowledge-graph";
+import {
+  FeedWorkspaceView,
+  useTimelineMemos,
+} from "@/widgets/memo-timeline";
+import {
+  NavigationDrawerContent,
+  type FlyingChipState,
+} from "@/widgets/navigation-drawer";
+import { SettingsView } from "@/widgets/settings-view";
+import { SlimHeader, type ActiveSubScreen } from "@/widgets/slim-header";
 import { ConditionalSplash } from "@/widgets/splash-screen";
+import { ThumbOmnibar } from "@/widgets/thumb-omnibar";
+import { TrashView } from "@/widgets/trash-view";
 
 /**
- * Ideamory 메인 타임라인 홈 페이지입니다.
- *
- * 최초 진입 시 `useGuestBootstrap`으로 0.1초 익명 게스트 세션을 자동 발급하고,
- * 상단 햄버거 메뉴와 연동된 `SidebarDrawer`, `SocialLinkModal`, `LegalWebviewModal`을 조합합니다.
- * (타임라인 CRUD 및 퀵 캡처 바, 하이브리드 검색은 후속 3-4 / 3-5 단계에서 연동됩니다.)
- *
- * @returns Ideamory 메인 셸 JSX
+ * Ideamory 메인 피드·지식망·서브스크린 Composition Root 페이지입니다.
+ * 2단계 실연동으로 모든 데이터 조회/변경은 TanStack Query v5 + `/api/v1/*` REST API 및
+ * 안드로이드 네이티브 브릿지(Share Intent, 뒤로가기 스택)와 연동됩니다.
  */
 export default function HomePage() {
+  const router = useRouter();
   const { isBootstrapped } = useGuestBootstrap();
-  const displayMode = useViewModeStore((state) => state.displayMode);
-  const setDisplayMode = useViewModeStore((state) => state.setDisplayMode);
-  const enterTrashView = useViewModeStore((state) => state.enterTrashView);
-  const exitTrashView = useViewModeStore((state) => state.exitTrashView);
-  const isAiMode = useAiModeStore((state) => state.isAiMode);
-  const isAiSearching = useAiModeStore((state) => state.isSearching);
-  const briefingResult = useAiModeStore((state) => state.briefingResult);
-  const activeQuery = useAiModeStore((state) => state.activeQuery);
-  const resetAiSearch = useAiModeStore((state) => state.resetAiSearch);
-  const { askAi, cancelAiSearch } = useAiSearch();
-  const setMcpSheetOpen = useMcpKeySheetStore((state) => state.setOpen);
-  const hydrateFromStorage = useViewModeStore(
-    (state) => state.hydrateFromStorage,
-  );
+  const showFeedbackToast = useFeedbackStore((s) => s.showToast);
 
-  useEffect(() => {
-    hydrateFromStorage();
-  }, [hydrateFromStorage]);
-
+  // Auth, Categories & Merge Suggestions (Real API)
   const {
-    drawerOpen,
-    setDrawerOpen,
-    socialSheetOpen,
-    setSocialSheetOpen,
-    legalModalType,
-    openLegalModal,
-    closeLegalModal,
+    socialProvider,
     isGuest,
-    accountStatusLabel,
     categories,
     totalMemoCount,
-    suggestionCategoryIds,
-    viewMode,
-    selectedCategoryId,
-    selectAllMemos,
-    selectCategory,
-    selectTrash,
     handleResetGuestData,
     handleDeleteAccount,
     handleSocialLogin,
     isLinkingSocial,
     isResettingGuest,
     isDeletingAccount,
-    isMutating,
   } = useAuthDrawer();
+
+  const mergeSuggestionsQuery = useQuery({
+    queryKey: queryKeys.categories.mergeSuggestions(),
+    queryFn: fetchMergeSuggestionsListApi,
+    enabled: isBootstrapped,
+  });
+  const mergeSuggestions = mergeSuggestionsQuery.data ?? [];
+
+  // Global View & Omnibar Stores
+  const selectedCategoryId = useViewStore((s) => s.selectedCategoryId);
+  const setSelectedCategory = useViewStore((s) => s.setSelectedCategory);
+  const setViewStoreMode = useViewStore((s) => s.setViewMode);
+  const setSearchQuery = useViewStore((s) => s.setSearchQuery);
+  const clearSearch = useViewStore((s) => s.clearSearch);
+
+  const omnibarMode = useOmnibarStore((s) => s.mode);
+  const drafts = useOmnibarStore((s) => s.drafts);
+  const editingMemoId = useOmnibarStore((s) => s.editingMemoId);
+  const editDraft = useOmnibarStore((s) => s.editDraft);
+  const clipboardUrl = useOmnibarStore((s) => s.clipboardUrl);
+  const setOmnibarMode = useOmnibarStore((s) => s.setMode);
+  const setDraft = useOmnibarStore((s) => s.setDraft);
+  const setClipboardUrl = useOmnibarStore((s) => s.setClipboardUrl);
+  const startEdit = useOmnibarStore((s) => s.startEdit);
+  const setEditDraft = useOmnibarStore((s) => s.setEditDraft);
+  const cancelEdit = useOmnibarStore((s) => s.cancelEdit);
+  const pasteClipboardUrl = useOmnibarStore((s) => s.pasteClipboardUrl);
+  const dismissClipboardUrl = useOmnibarStore((s) => s.dismissClipboardUrl);
+
+  const actionSheetState = useActionSheetStore((s) => s.target);
+  const openActionSheet = useActionSheetStore((s) => s.openSheet);
+  const closeActionSheet = useActionSheetStore((s) => s.closeSheet);
+
+  // AI Search & Hybrid Search (Real API)
+  const isAiSearching = useAiModeStore((s) => s.isSearching);
+  const aiBriefing = useAiModeStore((s) => s.briefingResult);
+  const activeAiQuery = useAiModeStore((s) => s.activeQuery);
+  const setAiModeFlag = useAiModeStore((s) => s.setAiMode);
+  const resetAiSearch = useAiModeStore((s) => s.resetAiSearch);
+  const { askAi, cancelAiSearch } = useAiSearch();
+  const hybridSearch = useHybridSearch({ enabled: isBootstrapped });
+
+  // Mutations (Optimistic UI)
+  const createMemoMutation = useCreateMemo();
+  const updateMemoMutation = useUpdateMemo();
+  const softDeleteMutation = useSoftDeleteMemo();
+  const restoreMemoMutation = useRestoreMemo();
+  const assignCategoryMutation = useAssignCategory();
+  const { mergeCategories, dismissSuggestion } = useMergeCategory();
+
+  // Responsive Viewport & Navigation State
+  const [isMobileView, setIsMobileView] = useState<boolean>(true);
+  const [displayMode, setDisplayMode] = useState<"feed" | "graph">("feed");
+  const [graphThreshold, setGraphThreshold] = useState<number>(0.75);
+  const [hydrated, setHydrated] = useState<boolean>(false);
+
+  const [subScreen, setSubScreen] = useState<ActiveSubScreen>(null);
+  const [paperLoadingLabel, setPaperLoadingLabel] = useState<string | null>(
+    null,
+  );
+
+  // Category Merge Animation States (되돌리기 UI 없음)
+  const [isMerging, setIsMerging] = useState<boolean>(false);
+  const [flyingChip, setFlyingChip] = useState<FlyingChipState | null>(null);
+  const [poppedCategoryId, setPoppedCategoryId] = useState<string | null>(null);
+  const [rollingCategoryId, setRollingCategoryId] = useState<string | null>(
+    null,
+  );
+
+  // Feed Interactions & Related Jump Focus
+  const [expandedRelatedIds, setExpandedRelatedIds] = useState<
+    Record<string, boolean>
+  >({});
+  const [focusedFeedMemoId, setFocusedFeedMemoId] = useState<string | null>(
+    null,
+  );
+  const memoRowRefs = useRef<Record<string, HTMLElement | null>>({});
+  const focusTimerRef = useRef<number | null>(null);
+
+  // Knowledge Graph Focus
+  const [graphFocusedId, setGraphFocusedId] = useState<string | null>(null);
+
+  // Modals
+  const [showAuthLinkSheet, setShowAuthLinkSheet] = useState<boolean>(false);
+
+  const omnibarInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const appFrameRef = useRef<HTMLDivElement | null>(null);
+  const drawerCloseTimerRef = useRef<number | null>(null);
+  const lastBackPressRef = useRef<number>(0);
+
+  const showToast = useCallback(
+    (msg: string) => {
+      showFeedbackToast("info", msg, 2800);
+    },
+    [showFeedbackToast],
+  );
+
+  // Timeline & Trash Queries (Real API)
+  const timelineQuery = useTimelineMemos({ enabled: isBootstrapped });
+  const trashQuery = useQuery({
+    queryKey: queryKeys.memos.trash(),
+    queryFn: () => fetchMemosApi({ deleted: true }),
+    enabled: isBootstrapped,
+  });
+
+  const displayedMemos = useMemo(
+    () => (timelineQuery.data ?? []).filter((m) => !m.deletedAt),
+    [timelineQuery.data],
+  );
+  const trashedMemos = useMemo(
+    () => trashQuery.data ?? [],
+    [trashQuery.data],
+  );
+
+  // Android Share Intent 수신 시 하단 옴니바(메모 모드)에 0ms 자동 주입
+  useAndroidShareTarget(
+    useCallback(
+      (sharedText: string) => {
+        setSubScreen(null);
+        setOmnibarMode("memo");
+        setDraft("memo", sharedText);
+        window.setTimeout(() => omnibarInputRef.current?.focus(), 40);
+      },
+      [setOmnibarMode, setDraft],
+    ),
+  );
+
+  // Client-only hydration for localStorage & responsive viewport
+  useEffect(() => {
+    const storedView = readClientStorage<"feed" | "graph">(
+      STORAGE_KEYS.VIEW_MODE,
+      "feed",
+    );
+    const storedThreshold = readClientStorage<number>(
+      STORAGE_KEYS.GRAPH_THRESHOLD,
+      0.75,
+    );
+    setDisplayMode(storedView);
+    setGraphThreshold(storedThreshold);
+    setIsMobileView(window.innerWidth < 768);
+    setHydrated(true);
+
+    const handleResize = () => {
+      setIsMobileView(window.innerWidth < 768);
+    };
+    window.addEventListener("resize", handleResize);
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      if (drawerCloseTimerRef.current) {
+        window.clearTimeout(drawerCloseTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    writeClientStorage(STORAGE_KEYS.VIEW_MODE, displayMode);
+  }, [displayMode, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    writeClientStorage(STORAGE_KEYS.GRAPH_THRESHOLD, graphThreshold);
+  }, [graphThreshold, hydrated]);
+
+  // Clipboard URL detector on window focus (메모 모드 & 비수정 상태)
+  useEffect(() => {
+    const checkClipboard = async () => {
+      if (
+        typeof navigator === "undefined" ||
+        !navigator.clipboard?.readText ||
+        omnibarMode !== "memo" ||
+        Boolean(editingMemoId)
+      ) {
+        return;
+      }
+      try {
+        const text = (await navigator.clipboard.readText()).trim();
+        if (/^https?:\/\/[^\s]+$/i.test(text)) {
+          setClipboardUrl(text);
+        }
+      } catch {
+        // 권한 미허용 시 무시
+      }
+    };
+    window.addEventListener("focus", checkClipboard);
+    return () => window.removeEventListener("focus", checkClipboard);
+  }, [omnibarMode, editingMemoId, setClipboardUrl]);
+
+  // Drawer Swipe Hook
+  const {
+    drawerProgress,
+    drawerProgressRef,
+    isDrawerDragging,
+    openDrawer,
+    closeDrawer,
+    updateDrawerProgress,
+    handleWorkspacePointerDown,
+  } = useMockDrawerSwipe({
+    enabled: isMobileView,
+    blocked:
+      Boolean(actionSheetState) ||
+      Boolean(paperLoadingLabel) ||
+      showAuthLinkSheet,
+    isGraphMode: displayMode === "graph" && subScreen === null,
+    appFrameRef,
+  });
+
+  // Reset selected category if it disappeared
+  useEffect(() => {
+    if (
+      selectedCategoryId &&
+      categories.length > 0 &&
+      !categories.some(
+        (c) => c.id === selectedCategoryId && (c.memoCount ?? 0) > 0,
+      )
+    ) {
+      setSelectedCategory(null);
+    }
+  }, [categories, selectedCategoryId, setSelectedCategory]);
+
+  const selectedCategoryName = useMemo(() => {
+    if (!selectedCategoryId) return null;
+    return (
+      categories.find((c) => c.id === selectedCategoryId)?.name ?? null
+    );
+  }, [categories, selectedCategoryId]);
+
+  const currentInputValue = editingMemoId ? editDraft : drafts[omnibarMode];
+  const actionSheetMemo = useMemo(() => {
+    if (!actionSheetState) return null;
+    return (
+      displayedMemos.find((m) => m.id === actionSheetState.memoId) ??
+      trashedMemos.find((m) => m.id === actionSheetState.memoId) ??
+      null
+    );
+  }, [actionSheetState, displayedMemos, trashedMemos]);
+
+  // Android Back Stack & Keyboard Shortcuts
+  const handleAndroidBack = useCallback(() => {
+    if (subScreen === "terms" || subScreen === "privacy") {
+      setSubScreen("settings");
+      return;
+    }
+    if (showAuthLinkSheet) {
+      setShowAuthLinkSheet(false);
+      return;
+    }
+    if (actionSheetState) {
+      closeActionSheet();
+      return;
+    }
+    if (isMobileView && drawerProgressRef.current > 0) {
+      updateDrawerProgress(0);
+      return;
+    }
+    if (subScreen === "settings" || subScreen === "trash") {
+      setSubScreen(null);
+      setViewStoreMode(selectedCategoryId ? "CATEGORY" : "ALL");
+      return;
+    }
+    if (editingMemoId) {
+      cancelEdit();
+      return;
+    }
+    if (subScreen === "search" || subScreen === "ai") {
+      if (subScreen === "ai") {
+        cancelAiSearch();
+        resetAiSearch();
+      } else {
+        clearSearch();
+      }
+      setSubScreen(null);
+      setOmnibarMode("memo");
+      return;
+    }
+    if (displayMode === "graph" && graphFocusedId) {
+      setGraphFocusedId(null);
+      return;
+    }
+
+    const now = Date.now();
+    if (now - lastBackPressRef.current < 2000) {
+      lastBackPressRef.current = 0;
+      showToast("한 번 더 누르면 앱이 종료됩니다.");
+    } else {
+      lastBackPressRef.current = now;
+      showToast("한 번 더 누르면 앱이 종료됩니다.");
+    }
+  }, [
+    subScreen,
+    showAuthLinkSheet,
+    actionSheetState,
+    closeActionSheet,
+    isMobileView,
+    drawerProgressRef,
+    updateDrawerProgress,
+    setViewStoreMode,
+    selectedCategoryId,
+    editingMemoId,
+    cancelEdit,
+    cancelAiSearch,
+    resetAiSearch,
+    clearSearch,
+    setOmnibarMode,
+    displayMode,
+    graphFocusedId,
+    showToast,
+  ]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        handleAndroidBack();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (displayMode === "graph" && subScreen === null) {
+          omnibarInputRef.current?.focus();
+          return;
+        }
+        setOmnibarMode("search");
+        omnibarInputRef.current?.focus();
+        return;
+      }
+      if (e.altKey && (e.key === "1" || e.key === "2" || e.key === "3")) {
+        e.preventDefault();
+        if (displayMode === "graph" && subScreen === null) {
+          omnibarInputRef.current?.focus();
+          return;
+        }
+        const next: OmnibarMode =
+          e.key === "1" ? "memo" : e.key === "2" ? "search" : "ai";
+        setOmnibarMode(next);
+        triggerMechanicalTick(audioCtxRef);
+        omnibarInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleAndroidBack, displayMode, subScreen, setOmnibarMode]);
+
+  // View Switch Handlers
+  const switchToGraphMode = () => {
+    closeDrawer();
+    setSubScreen(null);
+    setOmnibarMode("memo");
+    setGraphFocusedId(null);
+    setPaperLoadingLabel("메모 연결망 그리는 중...");
+    window.setTimeout(() => {
+      setDisplayMode("graph");
+      setPaperLoadingLabel(null);
+    }, 320);
+  };
+
+  const switchToFeedMode = () => {
+    closeDrawer();
+    setSubScreen(null);
+    setDisplayMode("feed");
+  };
+
+  const handleConfirmGuestReset = async () => {
+    await handleResetGuestData();
+    setSelectedCategory(null);
+    cancelEdit();
+    setGraphFocusedId(null);
+    setSubScreen(null);
+    setDisplayMode("feed");
+  };
+
+  const handleStartOmnibarEdit = (memo: MemoResponseDto) => {
+    startEdit(memo.id, memo.content);
+    closeActionSheet();
+    if (subScreen === "trash" || subScreen === "settings") {
+      setSubScreen(null);
+    }
+    window.setTimeout(() => {
+      const el = omnibarInputRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      }
+    }, 40);
+  };
+
+  const handleJumpToMemoInFeed = (memoId: string) => {
+    setSelectedCategory(null);
+    setSubScreen(null);
+    setDisplayMode("feed");
+    setFocusedFeedMemoId(memoId);
+
+    if (focusTimerRef.current) window.clearTimeout(focusTimerRef.current);
+    window.setTimeout(() => {
+      const targetEl = memoRowRefs.current[memoId];
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 80);
+    focusTimerRef.current = window.setTimeout(() => {
+      setFocusedFeedMemoId(null);
+    }, 1700);
+  };
+
+  const handleOmnibarSubmit = () => {
+    const trimmed = currentInputValue.trim();
+    if (!trimmed) return;
+
+    if (editingMemoId) {
+      updateMemoMutation.mutate({ id: editingMemoId, content: trimmed });
+      cancelEdit();
+      showToast("메모가 수정되었습니다.");
+      return;
+    }
+
+    const effectiveMode: OmnibarMode =
+      displayMode === "graph" && subScreen === null ? "memo" : omnibarMode;
+
+    if (effectiveMode === "memo") {
+      const hasCategoryDirective = /^@[^\s]+\s+/.test(trimmed);
+      const rawContent =
+        !hasCategoryDirective && selectedCategoryName
+          ? `@${selectedCategoryName} ${trimmed}`
+          : trimmed;
+
+      createMemoMutation.mutate({
+        id: generateUuidV7(),
+        rawContent,
+      });
+      setDraft("memo", "");
+      if (subScreen !== null) setSubScreen(null);
+      return;
+    }
+
+    if (effectiveMode === "search") {
+      setSearchQuery(trimmed);
+      setSubScreen("search");
+      return;
+    }
+
+    if (effectiveMode === "ai") {
+      setDraft("ai", "");
+      omnibarInputRef.current?.blur();
+      setAiModeFlag(true);
+      setSubScreen("ai");
+      askAi(trimmed);
+    }
+  };
+
+  const handleRunCategoryMerge = (
+    suggestion: MergeSuggestionResponseDto,
+    sourceEl: HTMLElement | null,
+    targetEl: HTMLElement | null,
+    containerEl: HTMLElement | null,
+  ) => {
+    if (isMerging || suggestion.sourceCategoryId === suggestion.targetCategoryId) {
+      return;
+    }
+    setIsMerging(true);
+
+    const sourceCount =
+      categories.find((c) => c.id === suggestion.sourceCategoryId)?.memoCount ??
+      0;
+    const targetCount =
+      categories.find((c) => c.id === suggestion.targetCategoryId)?.memoCount ??
+      0;
+    const targetSelected =
+      selectedCategoryId === suggestion.targetCategoryId && subScreen === null;
+
+    if (sourceEl && targetEl && containerEl) {
+      const cRect = containerEl.getBoundingClientRect();
+      const sRect = sourceEl.getBoundingClientRect();
+      const tRect = targetEl.getBoundingClientRect();
+
+      setFlyingChip({
+        sourceId: suggestion.sourceCategoryId,
+        targetId: suggestion.targetCategoryId,
+        label: suggestion.sourceCategoryName,
+        count: sourceCount,
+        targetLabel: suggestion.targetCategoryName,
+        targetCount,
+        targetSelected,
+        fromX: sRect.left - cRect.left,
+        fromY: sRect.top - cRect.top,
+        fromW: sRect.width,
+        fromH: sRect.height,
+        toX: tRect.left - cRect.left,
+        toY: tRect.top - cRect.top,
+        toW: tRect.width,
+        toH: tRect.height,
+        active: false,
+      });
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setFlyingChip((prev) => (prev ? { ...prev, active: true } : null));
+        });
+      });
+    }
+
+    window.setTimeout(() => {
+      setFlyingChip(null);
+      mergeCategories({
+        suggestionId: suggestion.id,
+        sourceCategoryId: suggestion.sourceCategoryId,
+        targetCategoryId: suggestion.targetCategoryId,
+        targetCategoryName: suggestion.targetCategoryName,
+      });
+      setPoppedCategoryId(suggestion.targetCategoryId);
+      setRollingCategoryId(suggestion.targetCategoryId);
+      triggerMechanicalTick(audioCtxRef);
+      setIsMerging(false);
+
+      window.setTimeout(() => {
+        setPoppedCategoryId(null);
+        setRollingCategoryId(null);
+      }, 650);
+    }, 900);
+  };
+
+  const handleOpenLink = (url: string) => {
+    if (url.startsWith("/")) {
+      router.push(url);
+      return;
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
 
   const authOverlayProps = isLinkingSocial
     ? {
@@ -112,217 +633,377 @@ export default function HomePage() {
           }
         : { open: false };
 
-  const currentLabel =
-    viewMode === "TRASH"
-      ? "휴지통"
-      : viewMode === "CATEGORY"
-        ? (categories.find((cat) => cat.id === selectedCategoryId)?.name ??
-          "카테고리")
-        : "전체 메모";
+  const showOmnibar =
+    subScreen === null || subScreen === "search" || subScreen === "ai";
+  const isSkeletonLoading = !isBootstrapped || timelineQuery.isLoading;
 
   return (
-    <main
-      className={`ideamory-shell${displayMode === "GRAPH" ? " is-graph-mode" : ""}`}
-    >
+    <div className="h-[100dvh] w-full bg-[#F7F3EC] overflow-hidden">
       <ConditionalSplash />
       <SocialLinkOverlay {...authOverlayProps} />
-      <div className="ambient ambient-one" />
-      <div className="ambient ambient-two" />
 
-      {isAiMode && viewMode !== "TRASH" ? (
-        <FocusHeader
-          onBack={() => {
-            cancelAiSearch();
-            resetAiSearch();
-          }}
-        />
-      ) : displayMode === "GRAPH" ? (
-        <div className="graph-floating-top" aria-label="지식망 상단 제어">
-          <button
-            type="button"
-            className="graph-floating-menu-btn relative"
-            aria-label={drawerOpen ? "메뉴 닫기" : "메뉴 열기"}
-            aria-expanded={drawerOpen}
-            onClick={() => setDrawerOpen(!drawerOpen)}
-          >
-            <Menu size={19} />
-          </button>
-          <GraphThresholdPill />
-          <ViewModeToggle />
-        </div>
-      ) : (
-        <header className="topbar">
-          <button
-            type="button"
-            className="icon-button relative"
-            style={{ position: "relative" }}
-            aria-label={drawerOpen ? "메뉴 닫기" : "메뉴 열기"}
-            aria-expanded={drawerOpen}
-            onClick={(event) => {
-              setDrawerOpen(!drawerOpen);
-              event.currentTarget.blur();
-            }}
-          >
-            <Menu size={21} />
-            {suggestionCategoryIds.size > 0 ? (
-              <span
-                aria-label="유사 카테고리 병합 제안 알림"
-                style={{
-                  position: "absolute",
-                  top: 6,
-                  right: 6,
-                  width: 7,
-                  height: 7,
-                  borderRadius: "50%",
-                  background: "#E9A14E",
-                  boxShadow: "0 0 8px rgba(233, 161, 78, 0.7)",
-                }}
-              />
-            ) : null}
-          </button>
-          <div className="brand-lockup">
-            <img src="/ideamory-logo.png" alt="Ideamory 로고" />
-            <span>IDEAMORY</span>
-          </div>
-          {viewMode !== "TRASH" ? (
-            <>
-              <SearchBar />
-              <ViewModeToggle />
-            </>
-          ) : null}
-        </header>
-      )}
-
-      <section
-        className={`content-wrap${displayMode === "GRAPH" && !isAiMode ? " is-graph-mode" : ""}`}
+      {/* Hidden SVG Gooey / Metaball Filter for Liquid Droplet Category Merge */}
+      <svg
+        width="0"
+        height="0"
+        aria-hidden="true"
+        className="absolute pointer-events-none"
       >
-        {isAiMode && viewMode !== "TRASH" ? (
-          isAiSearching ? (
-            <AiSearchSkeleton query={activeQuery} />
-          ) : briefingResult ? (
-            <>
-              <AiBriefingCard
-                query={activeQuery}
-                answer={briefingResult.answer}
-              />
-              <AiSourceCardList sources={briefingResult.sources} />
-            </>
-          ) : (
-            <AiSearchIdle
-              onSelectExample={(exampleQuery) => {
-                if (isAiSearching) {
-                  return;
-                }
-                if (displayMode === "GRAPH") {
-                  setDisplayMode("CACHE");
-                }
-                askAi(exampleQuery);
-              }}
+        <defs>
+          <filter
+            id="ideamory-gooey"
+            x="-30%"
+            y="-30%"
+            width="160%"
+            height="160%"
+          >
+            <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur" />
+            <feColorMatrix
+              in="blur"
+              mode="matrix"
+              values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"
+              result="goo"
             />
-          )
-        ) : displayMode === "GRAPH" ? (
-          <KnowledgeGraphView isBootstrapped={isBootstrapped} />
-        ) : (
-          <>
-            {totalMemoCount === 0 && viewMode === "ALL" ? (
-              <div className="welcome-row">
-                <div>
-                  <p className="eyebrow">YOUR MEMORY CACHE</p>
-                  <h1>오늘의 생각을 담아보세요</h1>
-                  <p className="subcopy">떠오른 순간, 정리하지 말고 그대로.</p>
-                </div>
-              </div>
-            ) : null}
+            <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+          </filter>
+        </defs>
+      </svg>
 
-            <MemoTimeline
-              isBootstrapped={isBootstrapped}
-              activeFilterLabel={viewMode !== "ALL" ? currentLabel : null}
-              onClearFilter={() => {
-                if (viewMode === "TRASH") {
-                  exitTrashView();
-                }
-                selectAllMemos();
+      {/* App Root Frame */}
+      <div
+        ref={appFrameRef}
+        onPointerDown={handleWorkspacePointerDown}
+        style={isMobileView ? { touchAction: "pan-y" } : undefined}
+        className={`ideamory-root relative bg-[#F7F3EC] text-[#2E2620] flex overflow-hidden w-full h-full ${
+          isDrawerDragging ? "select-none" : ""
+        }`}
+      >
+        {/* Desktop Persistent 276px Side Rail */}
+        {!isMobileView && (
+          <aside className="w-[276px] shrink-0 h-full bg-[#F3EEE6] z-20 border-r border-[#2E2620]/[0.07]">
+            <NavigationDrawerContent
+              isMobile={false}
+              onClose={closeDrawer}
+              viewMode={displayMode}
+              subScreen={subScreen}
+              categories={categories}
+              totalActiveCount={totalMemoCount}
+              selectedCategoryId={selectedCategoryId}
+              onSelectCategory={(catId) => {
+                setSelectedCategory(catId);
+                if (subScreen !== null) setSubScreen(null);
               }}
+              mergeSuggestions={mergeSuggestions}
+              isMerging={isMerging}
+              flyingChip={flyingChip}
+              poppedCategoryId={poppedCategoryId}
+              rollingCategoryId={rollingCategoryId}
+              onRunMerge={handleRunCategoryMerge}
+              onDismissMerge={(id) => dismissSuggestion(id)}
+              onOpenGraph={switchToGraphMode}
+              onOpenFeed={switchToFeedMode}
+              onOpenAuthSheet={() => setShowAuthLinkSheet(true)}
+              onOpenTrash={() => {
+                setViewStoreMode("TRASH");
+                setSubScreen("trash");
+              }}
+              onOpenSettings={() => setSubScreen("settings")}
+              trashCount={trashedMemos.length}
+              isGuest={isGuest}
+              authProvider={socialProvider}
             />
+          </aside>
+        )}
+
+        {/* Main Workspace */}
+        <div
+          style={
+            isMobileView
+              ? {
+                  transform: `translateX(${drawerProgress * 28}px) scale(${
+                    1 - drawerProgress * 0.02
+                  })`,
+                  transition: isDrawerDragging
+                    ? "none"
+                    : "transform 460ms cubic-bezier(0.19, 1, 0.22, 1)",
+                }
+              : undefined
+          }
+          className="flex-1 flex flex-col min-w-0 h-full relative overflow-hidden bg-[#F7F3EC]"
+        >
+          <SlimHeader
+            isMobileView={isMobileView}
+            viewMode={displayMode}
+            subScreen={subScreen}
+            selectedCategoryName={selectedCategoryName}
+            displayedCount={displayedMemos.length}
+            trashedCount={trashedMemos.length}
+            hasMergeSuggestion={mergeSuggestions.length > 0}
+            graphThreshold={graphThreshold}
+            onOpenDrawer={openDrawer}
+            onClearCategory={() => setSelectedCategory(null)}
+            onChangeThreshold={setGraphThreshold}
+            onBackSubScreen={() => {
+              if (subScreen === "terms" || subScreen === "privacy") {
+                setSubScreen("settings");
+              } else if (subScreen === "ai") {
+                cancelAiSearch();
+                resetAiSearch();
+                setSubScreen(null);
+                setOmnibarMode("memo");
+              } else if (subScreen === "search") {
+                clearSearch();
+                setSubScreen(null);
+                setOmnibarMode("memo");
+              } else {
+                setViewStoreMode(selectedCategoryId ? "CATEGORY" : "ALL");
+                setSubScreen(null);
+              }
+            }}
+          />
+
+          {/* Main Content Area */}
+          {subScreen === "settings" ? (
+            <SettingsView
+              isBootstrapped={isBootstrapped}
+              isGuest={isGuest}
+              authProvider={socialProvider}
+              onOpenAuthSheet={() => setShowAuthLinkSheet(true)}
+              onRequestGuestReset={() => void handleConfirmGuestReset()}
+              onRequestDeleteAccount={() => void handleDeleteAccount()}
+              onOpenTerms={() => setSubScreen("terms")}
+              onOpenPrivacy={() => setSubScreen("privacy")}
+              onNavigateGuide={() => router.push("/guide")}
+              showToast={showToast}
+            />
+          ) : subScreen === "terms" || subScreen === "privacy" ? (
+            <LegalOverlayView type={subScreen} />
+          ) : subScreen === "trash" ? (
+            <TrashView
+              trashedMemos={trashedMemos}
+              isLoading={trashQuery.isLoading}
+              onRestore={(id) => restoreMemoMutation.mutate(id)}
+            />
+          ) : subScreen === null && displayMode === "graph" ? (
+            <EditorialKnowledgeGraphView
+              isMobileView={isMobileView}
+              enabled={isBootstrapped}
+              threshold={graphThreshold}
+              categoryId={selectedCategoryId}
+              focusedId={graphFocusedId}
+              hasOmnibarPill={Boolean(editingMemoId) || Boolean(clipboardUrl)}
+              onFocusNode={(memoId) => setGraphFocusedId(memoId)}
+              onClearFocus={() => setGraphFocusedId(null)}
+              onEditMemo={handleStartOmnibarEdit}
+              onOpenActions={(memoId) =>
+                openActionSheet({ memoId, initialTab: "actions" })
+              }
+            />
+          ) : (
+            <FeedWorkspaceView
+              isMobileView={isMobileView}
+              subScreen={subScreen}
+              isSkeletonLoading={isSkeletonLoading}
+              isSearchLoading={hybridSearch.isLoading}
+              aiLoading={isAiSearching}
+              aiQuery={activeAiQuery}
+              aiBriefing={aiBriefing}
+              executedSearchQuery={hybridSearch.searchQuery}
+              searchResults={hybridSearch.data ?? []}
+              displayedMemos={displayedMemos}
+              expandedRelatedIds={expandedRelatedIds}
+              editingMemoId={editingMemoId}
+              focusedFeedMemoId={focusedFeedMemoId}
+              memoRowRefs={memoRowRefs}
+              onToggleRelated={(memoId) =>
+                setExpandedRelatedIds((prev) => ({
+                  ...prev,
+                  [memoId]: !prev[memoId],
+                }))
+              }
+              onDoubleTapEdit={handleStartOmnibarEdit}
+              onLongPress={(memoId) =>
+                openActionSheet({ memoId, initialTab: "actions" })
+              }
+              onJumpToMemo={handleJumpToMemoInFeed}
+              onOpenLink={handleOpenLink}
+            />
+          )}
+
+          {/* FLOATING 3-CARD DRUM-ROLLING OMNIBAR */}
+          {showOmnibar && (
+            <ThumbOmnibar
+              inputRef={omnibarInputRef}
+              audioCtxRef={audioCtxRef}
+              mode={omnibarMode}
+              memoOnly={displayMode === "graph" && subScreen === null}
+              onModeChange={(nextMode) => setOmnibarMode(nextMode)}
+              value={currentInputValue}
+              drafts={drafts}
+              onChange={(val) => {
+                if (editingMemoId) setEditDraft(val);
+                else setDraft(omnibarMode, val);
+              }}
+              onSubmit={handleOmnibarSubmit}
+              isEditing={Boolean(editingMemoId)}
+              onCancelEdit={cancelEdit}
+              clipboardUrl={
+                omnibarMode === "memo" && !editingMemoId ? clipboardUrl : null
+              }
+              onPasteClipboard={pasteClipboardUrl}
+              onDismissClipboard={dismissClipboardUrl}
+            />
+          )}
+        </div>
+
+        {/* MOBILE 100% FULL-SCREEN SWIPE DRAWER OVERLAY */}
+        {isMobileView && (
+          <>
+            <div
+              onClick={closeDrawer}
+              style={{
+                opacity: drawerProgress,
+                transition: isDrawerDragging ? "none" : "opacity 420ms ease",
+              }}
+              className={`absolute inset-0 z-40 bg-[#2E2620]/20 ${
+                drawerProgress > 0 || isDrawerDragging
+                  ? "pointer-events-auto"
+                  : "pointer-events-none"
+              }`}
+            />
+            <div
+              aria-hidden={drawerProgress === 0 && !isDrawerDragging}
+              style={{
+                transform: `translateX(${(drawerProgress - 1) * 100}%)`,
+                transition: isDrawerDragging
+                  ? "none"
+                  : "transform 460ms cubic-bezier(0.19, 1, 0.22, 1)",
+                boxShadow:
+                  drawerProgress > 0.01 && drawerProgress < 0.99
+                    ? "10px 0 28px rgba(46, 38, 32, 0.18), 2px 0 0 #2E2620"
+                    : "none",
+              }}
+              className={`absolute inset-0 w-full z-50 bg-[#F7F3EC] flex flex-col ${
+                drawerProgress > 0 || isDrawerDragging
+                  ? "pointer-events-auto"
+                  : "pointer-events-none"
+              }`}
+            >
+              <NavigationDrawerContent
+                isMobile={true}
+                onClose={closeDrawer}
+                viewMode={displayMode}
+                subScreen={subScreen}
+                categories={categories}
+                totalActiveCount={totalMemoCount}
+                selectedCategoryId={selectedCategoryId}
+                onSelectCategory={(catId) => {
+                  setSelectedCategory(catId);
+                  if (subScreen !== null) setSubScreen(null);
+                  if (drawerCloseTimerRef.current) {
+                    window.clearTimeout(drawerCloseTimerRef.current);
+                  }
+                  drawerCloseTimerRef.current = window.setTimeout(() => {
+                    closeDrawer();
+                  }, 260);
+                }}
+                mergeSuggestions={mergeSuggestions}
+                isMerging={isMerging}
+                flyingChip={flyingChip}
+                poppedCategoryId={poppedCategoryId}
+                rollingCategoryId={rollingCategoryId}
+                onRunMerge={handleRunCategoryMerge}
+                onDismissMerge={(id) => dismissSuggestion(id)}
+                onOpenGraph={switchToGraphMode}
+                onOpenFeed={switchToFeedMode}
+                onOpenAuthSheet={() => {
+                  closeDrawer();
+                  setShowAuthLinkSheet(true);
+                }}
+                onOpenTrash={() => {
+                  setViewStoreMode("TRASH");
+                  setSubScreen("trash");
+                  closeDrawer();
+                }}
+                onOpenSettings={() => {
+                  setSubScreen("settings");
+                  closeDrawer();
+                }}
+                trashCount={trashedMemos.length}
+                isGuest={isGuest}
+                authProvider={socialProvider}
+              />
+            </div>
           </>
         )}
-      </section>
 
-      <CaptureInput
-        isAiSearching={isAiSearching}
-        onAiCancel={cancelAiSearch}
-        onAiSubmit={(query) => {
-          if (displayMode === "GRAPH") {
-            setDisplayMode("CACHE");
-          }
-          askAi(query);
-        }}
-      />
+        {/* ACCOUNT LINKING BOTTOM SHEET */}
+        {showAuthLinkSheet && (
+          <AuthLinkSheet
+            isMobileView={isMobileView}
+            isGuest={isGuest}
+            authProvider={socialProvider}
+            onClose={() => setShowAuthLinkSheet(false)}
+            onSelectAuth={(provider) => {
+              setShowAuthLinkSheet(false);
+              void handleSocialLogin(provider);
+            }}
+            onOpenTerms={() => {
+              setShowAuthLinkSheet(false);
+              setSubScreen("terms");
+            }}
+            onOpenPrivacy={() => {
+              setShowAuthLinkSheet(false);
+              setSubScreen("privacy");
+            }}
+          />
+        )}
 
-      <SidebarDrawer
-        open={drawerOpen}
-        viewMode={viewMode}
-        selectedCategoryId={selectedCategoryId}
-        categories={categories}
-        totalMemoCount={totalMemoCount}
-        suggestionCategoryIds={suggestionCategoryIds}
-        accountStatusLabel={accountStatusLabel}
-        isGuest={isGuest}
-        isMutating={isMutating}
-        hideCategories={displayMode === "GRAPH"}
-        onOpen={() => setDrawerOpen(true)}
-        onClose={() => setDrawerOpen(false)}
-        onSelectAllMemos={() => {
-          cancelAiSearch();
-          resetAiSearch();
-          if (displayMode === "GRAPH") {
-            setDisplayMode("CACHE");
-          }
-          selectAllMemos();
-        }}
-        onSelectCategory={(categoryId) => {
-          cancelAiSearch();
-          resetAiSearch();
-          if (displayMode === "GRAPH") {
-            setDisplayMode("CACHE");
-          }
-          selectCategory(categoryId);
-        }}
-        onSelectTrash={() => {
-          cancelAiSearch();
-          resetAiSearch();
-          enterTrashView();
-          selectTrash();
-        }}
-        onOpenMcpSheet={() => {
-          setDrawerOpen(false);
-          setMcpSheetOpen(true);
-        }}
-        onOpenSocialSheet={() => setSocialSheetOpen(true)}
-        onResetGuestData={() => {
-          void handleResetGuestData();
-        }}
-      />
+        {/* FIXED-HEIGHT INTEGRATED ACTION BOTTOM SHEET */}
+        {actionSheetMemo && actionSheetState && (
+          <MemoActionSheet
+            isMobileView={isMobileView}
+            memo={actionSheetMemo}
+            initialTab={actionSheetState.initialTab}
+            categories={categories}
+            onClose={closeActionSheet}
+            onEdit={() => handleStartOmnibarEdit(actionSheetMemo)}
+            onCopy={() => {
+              try {
+                navigator.clipboard?.writeText(actionSheetMemo.content);
+              } catch {
+                // ignore
+              }
+              closeActionSheet();
+              showToast("메모 내용을 복사했습니다.");
+            }}
+            onAssignCategory={(targetCategory, isNew) => {
+              assignCategoryMutation.mutate({
+                memoId: actionSheetMemo.id,
+                targetCategory,
+                isNew,
+              });
+              closeActionSheet();
+            }}
+            onDelete={() => {
+              softDeleteMutation.mutate({
+                id: actionSheetMemo.id,
+                categoryId: actionSheetMemo.categoryId,
+              });
+              if (editingMemoId === actionSheetMemo.id) {
+                cancelEdit();
+              }
+              if (graphFocusedId === actionSheetMemo.id) {
+                setGraphFocusedId(null);
+              }
+              closeActionSheet();
+            }}
+          />
+        )}
 
-      <SocialLinkModal
-        open={socialSheetOpen}
-        isGuest={isGuest}
-        isMutating={isMutating}
-        onClose={() => setSocialSheetOpen(false)}
-        onSelectProvider={handleSocialLogin}
-        onDeleteAccount={() => {
-          void handleDeleteAccount();
-        }}
-        onOpenLegal={openLegalModal}
-      />
-
-      <LegalWebviewModal
-        legalModalType={legalModalType}
-        onClose={closeLegalModal}
-      />
-
-      <CategoryPickerSheet />
-      <McpKeySheet />
-    </main>
+        {/* TIER 3: FLOATING PAPER LOADING OVERLAY */}
+        <PaperLoadingOverlay label={paperLoadingLabel} />
+      </div>
+    </div>
   );
 }

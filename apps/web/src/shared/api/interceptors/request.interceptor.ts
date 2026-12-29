@@ -1,4 +1,5 @@
 import { AxiosHeaders, type InternalAxiosRequestConfig } from "axios";
+import { getByokApiKey, getByokModel } from "../../lib/byok-storage";
 import { getAccessToken, getGuestToken } from "../../lib/token-storage";
 import { generateTraceId, isValidTraceId } from "../../lib/trace-id";
 
@@ -27,6 +28,20 @@ export function attachRequestContext(
       ? existingTraceId
       : generateTraceId();
   headers.set("X-Trace-Id", traceId);
+
+  // BYOK 사용자 Gemini 키·모델 헤더 자동 주입 (localStorage 존재 시에만 전달, 미존재 시 제거)
+  const byokApiKey = getByokApiKey();
+  const byokModel = getByokModel();
+  if (byokApiKey) {
+    headers.set("X-Gemini-Api-Key", byokApiKey);
+  } else {
+    headers.delete("X-Gemini-Api-Key");
+  }
+  if (byokApiKey && byokModel) {
+    headers.set("X-Gemini-Model", byokModel);
+  } else {
+    headers.delete("X-Gemini-Model");
+  }
 
   // 인증 토큰 배타적 주입: 소셜 JWT 우선 -> 미존재 시 게스트 토큰
   const accessToken = getAccessToken();

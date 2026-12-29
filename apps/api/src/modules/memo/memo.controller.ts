@@ -5,6 +5,7 @@ import {
   Patch,
   Delete,
   Body,
+  Headers,
   Param,
   Query,
   HttpCode,
@@ -91,11 +92,14 @@ export class MemoController {
   @ApiResponse({ status: 201, description: "메모 퀵 캡처 선저장 성공" })
   async createMemo(
     @CurrentUser() user: CurrentUserPayload,
-    @Body(new ZodValidationPipe(CreateMemoSchema)) dto: CreateMemoDto
+    @Body(new ZodValidationPipe(CreateMemoSchema)) dto: CreateMemoDto,
+    @Headers("x-gemini-api-key") customApiKey?: string,
+    @Headers("x-gemini-model") customModel?: string
   ): Promise<MemoResponseDto> {
     return this.memoService.createMemo(
       { userId: user.userId, guestToken: user.guestToken },
-      dto
+      dto,
+      { byok: { apiKey: customApiKey, model: customModel } }
     );
   }
 
@@ -148,11 +152,13 @@ export class MemoController {
   async searchMemos(
     @CurrentUser() user: CurrentUserPayload,
     @Query(new ZodValidationPipe(SearchMemoQuerySchema))
-    query: SearchMemoQueryDto
+    query: SearchMemoQueryDto,
+    @Headers("x-gemini-api-key") customApiKey?: string
   ): Promise<SearchResultResponseDto[]> {
     return this.memoService.searchMemos(
       { userId: user.userId, guestToken: user.guestToken },
-      query
+      query,
+      { apiKey: customApiKey }
     );
   }
 
@@ -194,11 +200,14 @@ export class MemoController {
   })
   async aiSearchMemos(
     @CurrentUser() user: CurrentUserPayload,
-    @Body(new ZodValidationPipe(AiSearchRequestSchema)) dto: AiSearchRequestDto
+    @Body(new ZodValidationPipe(AiSearchRequestSchema)) dto: AiSearchRequestDto,
+    @Headers("x-gemini-api-key") customApiKey?: string,
+    @Headers("x-gemini-model") customModel?: string
   ): Promise<AiSearchResponseDto> {
     return this.memoService.aiSearchMemos(
       { userId: user.userId, guestToken: user.guestToken },
-      dto
+      dto,
+      { apiKey: customApiKey, model: customModel }
     );
   }
 

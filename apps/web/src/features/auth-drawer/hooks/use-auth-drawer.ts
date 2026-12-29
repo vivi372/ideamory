@@ -6,6 +6,7 @@ import {
   queryKeys,
   setGuestToken,
 } from "@/shared/api";
+import { clearByokConfig } from "@/shared/lib/byok-storage";
 import { useFeedbackStore } from "@/shared/lib/feedback/use-feedback";
 import { isCapacitorNative } from "@/shared/lib/native-bridge";
 import { generateUuidV7 } from "@/shared/lib/uuid-v7";
@@ -78,6 +79,7 @@ export function useAuthDrawer() {
       setGuestToken(freshSession.guestToken);
     },
     onSuccess: async () => {
+      clearByokConfig();
       setSocialProvider(null);
       resetView();
       setDrawerOpen(false);
@@ -101,6 +103,7 @@ export function useAuthDrawer() {
       setGuestToken(freshSession.guestToken);
     },
     onSuccess: async () => {
+      clearByokConfig();
       setSocialProvider(null);
       resetView();
       setSocialSheetOpen(false);

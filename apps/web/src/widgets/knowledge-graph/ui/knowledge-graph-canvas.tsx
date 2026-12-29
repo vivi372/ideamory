@@ -155,8 +155,8 @@ export function KnowledgeGraphCanvas({
 
       if (isFocused) {
         ctx.beginPath();
-        ctx.arc(x, y, radius + 5 / Math.max(globalScale, 0.8), 0, 2 * Math.PI);
-        ctx.fillStyle = "rgba(229, 169, 92, 0.25)";
+        ctx.arc(x, y + 2.5 / Math.max(globalScale, 0.8), radius, 0, 2 * Math.PI);
+        ctx.fillStyle = "rgba(46, 38, 32, 0.88)";
         ctx.fill();
       }
 
@@ -167,19 +167,22 @@ export function KnowledgeGraphCanvas({
         ctx.setLineDash([3 / Math.max(globalScale, 0.8), 2.5 / Math.max(globalScale, 0.8)]);
         ctx.arc(x, y, radius + 3.5 / Math.max(globalScale, 0.8), 0, 2 * Math.PI);
         ctx.lineWidth = 1.5 / Math.max(globalScale, 0.8);
-        ctx.strokeStyle = `rgba(229, 169, 92, ${pulse.toFixed(2)})`;
+        ctx.strokeStyle = `rgba(67, 114, 115, ${pulse.toFixed(2)})`;
         ctx.stroke();
         ctx.restore();
       }
 
+      const isConnected = currentFocused !== null && !isFocused && currentConnected.has(id);
       ctx.beginPath();
       ctx.arc(x, y, radius, 0, 2 * Math.PI);
-      ctx.fillStyle = nodeObj.color || "#2BCDE0";
+      ctx.fillStyle = isFocused ? "#96BCBC" : isConnected ? "#D4E1E1" : "#E2D9CA";
       ctx.fill();
 
-      ctx.lineWidth = isFocused ? 2 / globalScale : 1 / globalScale;
-      ctx.strokeStyle = isFocused ? "#F4DEC0" : "rgba(26, 23, 21, 0.85)";
-      ctx.stroke();
+      if (isFocused) {
+        ctx.lineWidth = 1 / Math.max(globalScale, 0.8);
+        ctx.strokeStyle = "rgba(46, 38, 32, 0.14)";
+        ctx.stroke();
+      }
 
       const shouldShowLabel =
         isFocused ||
@@ -200,14 +203,10 @@ export function KnowledgeGraphCanvas({
 
         ctx.lineJoin = "round";
         ctx.lineWidth = 3 / Math.max(globalScale, 0.8);
-        ctx.strokeStyle = isDimmed
-          ? "rgba(18, 16, 15, 0.35)"
-          : "rgba(18, 16, 15, 0.88)";
-        ctx.fillStyle = isDimmed
-          ? "rgba(241, 236, 230, 0.35)"
-          : isFocused
-            ? "#F6EFE7"
-            : "#E3DBD2";
+        ctx.strokeStyle = "rgba(247, 243, 236, 0.92)";
+        ctx.fillStyle = isFocused
+          ? "rgba(46, 38, 32, 0.95)"
+          : "rgba(46, 38, 32, 0.72)";
         lines.forEach((line, index) => {
           const lineY = textStartY + index * lineHeight;
           ctx.strokeText(line, x, lineY);
@@ -255,19 +254,19 @@ export function KnowledgeGraphCanvas({
     const linkObj = rawLink as ForceLink;
     const currentFocused = focusedNodeIdRef.current;
     if (!currentFocused) {
-      return "rgba(229, 169, 92, 0.34)";
+      return "rgba(46, 38, 32, 0.18)";
     }
     const sourceId = getEndpointId(linkObj.source);
     const targetId = getEndpointId(linkObj.target);
     const isDirect =
       sourceId === currentFocused || targetId === currentFocused;
     return isDirect
-      ? "rgba(229, 169, 92, 0.82)"
-      : "rgba(154, 141, 127, 0.12)";
+      ? "rgba(67, 114, 115, 0.9)"
+      : "rgba(46, 38, 32, 0.08)";
   }, []);
 
   return (
-    <div ref={containerRef} className="knowledge-graph-canvas-wrap">
+    <div ref={containerRef} className="w-full h-full relative">
       {size.width > 0 && size.height > 0 && (
         <ForceGraphInner
           fgRef={fgRef}

@@ -1,12 +1,10 @@
 import { Module } from "@nestjs/common";
+import { AiController } from "./ai.controller";
 import { AiService } from "./ai.service";
 
-/**
- * Gemini AI 기반 카테고리 분류 및 768차원 임베딩 생성 모듈
- */
 @Module({
+  controllers: [AiController],
   providers: [AiService],
   exports: [AiService],
 })
 export class AiModule {}
-

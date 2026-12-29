@@ -62,7 +62,8 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       if (event.uxTag === "FATAL") {
         openFatal({
           title: "일시적인 시스템 오류가 발생했습니다",
-          description: event.message,
+          description:
+            "일시적인 장애로 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
           traceId: event.traceId,
           onRetry: () => window.location.reload(),
           onGoHome: () => window.location.assign("/"),
