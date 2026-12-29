@@ -21,6 +21,7 @@ import {
   type OwnerIdentity,
 } from "../../common/types/owner.type";
 import { AiService } from "../ai/ai.service";
+import type { ByokContext } from "../ai/ai.type";
 import { CategoryService } from "../category/category.service";
 import { OgpService } from "../ogp/ogp.service";
 import {
@@ -105,7 +106,7 @@ export class MemoService {
   async createMemo(
     owner: OwnerIdentity,
     dto: CreateMemoDto,
-    options?: { fixedCategoryName?: string | null }
+    options?: { fixedCategoryName?: string | null; byok?: ByokContext }
   ): Promise<MemoResponseDto> {
     assertOwnerIdentity(owner);
 
@@ -155,13 +156,14 @@ export class MemoService {
       return { category, timestamps };
     });
 
-    // 3. 비동기 2단계 파이프라인 트리거 (응답 지연을 막기 위해 await 하지 않고 백그라운드 실행)
+    // 3. 비동기 2단계 파이프라인 트리거 (요청 컨텍스트 종료 후에도 BYOK 헤더 값이 유실되지 않도록 인자 전달)
     void this.runBackgroundEnrichment(
       dto.id,
       owner,
       directive.cleanedContent,
       hasExplicitDirective,
-      created.category
+      created.category,
+      options?.byok
     );
 
     return {
@@ -184,7 +186,8 @@ export class MemoService {
   private async classifyCategoryInBackground(
     owner: OwnerIdentity,
     content: string,
-    hasExplicitDirective: boolean
+    hasExplicitDirective: boolean,
+    byok?: ByokContext
   ): Promise<{ id: string; name: string } | undefined> {
     if (hasExplicitDirective) {
       return undefined;
@@ -202,7 +205,8 @@ export class MemoService {
 
     const suggested = await this.aiService.classifyMemoCategory(
       content,
-      candidateNames
+      candidateNames,
+      byok
     );
     if (
       !suggested ||
@@ -249,7 +253,8 @@ export class MemoService {
    */
   private async generateEmbeddingsInBackground(
     content: string,
-    targetCategory?: { id: string; name: string }
+    targetCategory?: { id: string; name: string },
+    byok?: ByokContext
   ): Promise<number[] | null> {
     const shouldEmbedCategory =
       !!this.categoryService &&
@@ -258,10 +263,10 @@ export class MemoService {
       !(await this.categoryService.hasCategoryEmbedding(targetCategory.id));
 
     if (shouldEmbedCategory && targetCategory) {
-      const [memoVec, categoryVec] = await this.aiService.batchEmbedContents([
-        content,
-        targetCategory.name,
-      ]);
+      const [memoVec, categoryVec] = await this.aiService.batchEmbedContents(
+        [content, targetCategory.name],
+        byok
+      );
       if (categoryVec) {
         void this.categoryService!.syncCategoryEmbeddingAndDetectSimilar(
           targetCategory.id,
@@ -272,7 +277,7 @@ export class MemoService {
       return memoVec ?? null;
     }
 
-    return this.aiService.generateEmbedding(content);
+    return this.aiService.generateEmbedding(content, byok);
   }
 
   /**
@@ -286,11 +291,17 @@ export class MemoService {
     owner: OwnerIdentity,
     content: string,
     hasExplicitDirective: boolean,
-    initialCategory?: { id: string; name: string }
+    initialCategory?: { id: string; name: string },
+    byok?: ByokContext
   ): Promise<void> {
     try {
       const [classifyResult, ogpResult] = await Promise.allSettled([
-        this.classifyCategoryInBackground(owner, content, hasExplicitDirective),
+        this.classifyCategoryInBackground(
+          owner,
+          content,
+          hasExplicitDirective,
+          byok
+        ),
         this.resolveOgpIdInBackground(memoId, content),
       ]);
 
@@ -314,7 +325,8 @@ export class MemoService {
 
       const embedding = await this.generateEmbeddingsInBackground(
         content,
-        targetCategory
+        targetCategory,
+        byok
       ).catch((embedError: any) => {
         this.logger.warn(
           `백그라운드 임베딩 생성 실패 (memoId: ${memoId}): ${embedError?.message || embedError}`
@@ -509,7 +521,8 @@ export class MemoService {
   @LogTrace()
   async searchMemos(
     owner: OwnerIdentity,
-    query: SearchMemoQueryDto
+    query: SearchMemoQueryDto,
+    byok?: ByokContext
   ): Promise<SearchResultResponseDto[]> {
     assertOwnerIdentity(owner);
 
@@ -522,7 +535,10 @@ export class MemoService {
       );
     }
 
-    const queryVector = await this.aiService.generateEmbedding(sanitizedQuery);
+    const queryVector = await this.aiService.generateEmbedding(
+      sanitizedQuery,
+      byok
+    );
     if (!queryVector) {
       this.logger.warn(
         `검색어 임베딩 생성 실패로 FTS 단독 폴백 검색을 수행합니다 (q length: ${sanitizedQuery.length})`
@@ -593,7 +609,8 @@ export class MemoService {
   @LogTrace()
   async aiSearchMemos(
     owner: OwnerIdentity,
-    dto: AiSearchRequestDto
+    dto: AiSearchRequestDto,
+    byok?: ByokContext
   ): Promise<AiSearchResponseDto> {
     assertOwnerIdentity(owner);
     if (!this.ragService) {
@@ -603,7 +620,7 @@ export class MemoService {
         HttpStatus.INTERNAL_SERVER_ERROR
       );
     }
-    return this.ragService.searchAndBrief(owner, dto);
+    return this.ragService.searchAndBrief(owner, dto, byok);
   }
 
   /**

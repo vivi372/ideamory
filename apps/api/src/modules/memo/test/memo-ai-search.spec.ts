@@ -332,7 +332,7 @@ describe("RagService & MemoController AI RAG 검색 (6-1)", () => {
     assert.equal(escapedPrompt.match(/<\/memo_context>/g)?.length, 1);
   });
 
-  it("시나리오 8: RagService는 threshold 0.45를 전달하고, MemoRepository.searchMemosHybrid는 c.name ILIKE 카테고리명 매칭 SQL을 포함해야 한다", async () => {
+  it("시나리오 8: RagService는 threshold 0.55를 전달하고, MemoRepository.searchMemosHybrid는 c.name ILIKE 카테고리명 매칭 SQL을 포함해야 한다", async () => {
     const observedThresholds: number[] = [];
     const mockAiService = {
       generateTextWithInstruction: async () => JSON.stringify(["개발"]),
@@ -347,7 +347,7 @@ describe("RagService & MemoController AI RAG 검색 (6-1)", () => {
 
     const ragService = new RagService(mockRepo as any, mockAiService as any);
     await ragService.searchAndBrief(owner, { query: "개발 메모 정리" });
-    assert.deepEqual(observedThresholds, [0.45]);
+    assert.deepEqual(observedThresholds, [0.55]);
 
     const executedSqlChunks: string[] = [];
     const collectSqlText = (node: unknown): void => {

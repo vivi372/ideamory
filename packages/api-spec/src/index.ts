@@ -21,6 +21,9 @@ export * from "./schemas/memo.schema";
 // AI 브레인 RAG 검색 도메인 스키마 및 타입
 export * from "./schemas/ai-search.dto";
 
+// AI 엔진 설정 (BYOK) 도메인 스키마 및 타입
+export * from "./schemas/ai-config.schema";
+
 // 카테고리 도메인 스키마 및 타입
 export * from "./schemas/category.schema";
 

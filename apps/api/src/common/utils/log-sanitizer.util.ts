@@ -10,6 +10,8 @@ const SENSITIVE_KEY_PATTERNS = [
   "refreshtoken",
   "authorization",
   "idtoken",
+  "apikey",
+  "x-gemini-api-key",
 ] as const;
 
 const MAX_LOG_STRING_LENGTH = 500;
@@ -44,6 +46,9 @@ function isSensitiveStringValue(value: string): boolean {
   if (/^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(trimmed)) {
     return true;
   }
+  if (/^AIza[0-9A-Za-z_-]{20,}$/.test(trimmed)) {
+    return true;
+  }
   return false;
 }
 
@@ -67,10 +72,11 @@ export function sanitizeForLog(
     if (isSensitiveStringValue(value)) {
       return "[MASKED]";
     }
-    if (value.length > MAX_LOG_STRING_LENGTH) {
-      return `${value.slice(0, MAX_LOG_STRING_LENGTH)}...(truncated)`;
+    const maskedUrl = value.replace(/([?&]key=)[^&\s]+/gi, "$1[MASKED]");
+    if (maskedUrl.length > MAX_LOG_STRING_LENGTH) {
+      return `${maskedUrl.slice(0, MAX_LOG_STRING_LENGTH)}...(truncated)`;
     }
-    return value;
+    return maskedUrl;
   }
 
   if (typeof value === "number" || typeof value === "boolean") {

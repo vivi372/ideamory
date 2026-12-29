@@ -9,6 +9,7 @@ import {
   type OwnerIdentity,
 } from "../../../common/types/owner.type";
 import { AiService } from "../../ai/ai.service";
+import type { ByokContext } from "../../ai/ai.type";
 import { sanitizeSearchQuery, toSearchResultResponseDto } from "../memo.helper";
 import { MemoRepository } from "../memo.repository";
 import {
@@ -62,7 +63,8 @@ export class RagService {
   @LogTrace()
   async searchAndBrief(
     owner: OwnerIdentity,
-    dto: AiSearchRequestDto
+    dto: AiSearchRequestDto,
+    byok?: ByokContext
   ): Promise<AiSearchResponseDto> {
     assertOwnerIdentity(owner);
 
@@ -81,6 +83,7 @@ export class RagService {
       temperature: 0.1,
       maxOutputTokens: 160,
       timeoutMs: 6000,
+      byok,
     });
     const subQueries = parseDecomposedSubQueries(
       rawSubQueries,
@@ -89,7 +92,10 @@ export class RagService {
     );
 
     // 2단계: 배치 임베딩 1회 호출 및 서브쿼리별 하이브리드 검색 병렬 실행
-    const queryVectors = await this.aiService.batchEmbedContents(subQueries);
+    const queryVectors = await this.aiService.batchEmbedContents(
+      subQueries,
+      byok
+    );
     const searchResultsPerQuery = await Promise.all(
       subQueries.map((subQuery, idx) =>
         this.memoRepository.searchMemosHybrid({
@@ -125,6 +131,7 @@ export class RagService {
       temperature: 0.35,
       maxOutputTokens: 800,
       timeoutMs: 25000,
+      byok,
     });
 
     const sanitizedAnswer = generatedAnswer
