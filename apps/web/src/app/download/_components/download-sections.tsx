@@ -66,7 +66,7 @@ export function DownloadContentSection() {
 
       <div style={{ marginTop: 28, display: "grid", placeItems: "center" }}>
         <img
-          src="/ideamory-app-icon.jpg"
+          src="/ideamory-app-icon.png"
           alt="Ideamory Android 앱 아이콘"
           style={{
             width: 108,

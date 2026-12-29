@@ -29,7 +29,7 @@ export default function AppDownloadPage() {
         </Link>
         <div className="guide-brand">
           <img
-            src="/ideamory-app-icon.jpg"
+            src="/ideamory-app-icon.png"
             alt="Ideamory 앱 아이콘"
             style={{ borderRadius: 8 }}
           />
