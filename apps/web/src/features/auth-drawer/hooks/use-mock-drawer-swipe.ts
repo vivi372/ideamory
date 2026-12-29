@@ -143,14 +143,14 @@ export function useMockDrawerSwipe({
             Math.abs(velocity) >= Math.abs(avgVelocity) ? velocity : avgVelocity;
           const snapTarget =
             startProgress === 0
-              ? (effectiveVelocity > 0.42 && lastDx >= 42) ||
-                lastDx >= 96 ||
-                drawerProgressRef.current >= 0.3
+              ? (effectiveVelocity > 0.28 && lastDx >= 36) ||
+                lastDx >= 64 ||
+                drawerProgressRef.current >= 0.17
                 ? 1
                 : 0
-              : (effectiveVelocity < -0.42 && lastDx <= -40) ||
-                  lastDx <= -90 ||
-                  drawerProgressRef.current < 0.7
+              : (effectiveVelocity < -0.28 && lastDx <= -36) ||
+                  lastDx <= -68 ||
+                  drawerProgressRef.current < 0.8
                 ? 0
                 : 1;
           updateDrawerProgress(snapTarget);

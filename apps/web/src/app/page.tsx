@@ -725,7 +725,9 @@ export default function HomePage() {
                   })`,
                   transition: isDrawerDragging
                     ? "none"
-                    : "transform 480ms cubic-bezier(0.32, 0.72, 0, 1)",
+                    : drawerProgress === 0
+                      ? "transform 640ms cubic-bezier(0.32, 0.72, 0, 1)"
+                      : "transform 520ms cubic-bezier(0.22, 1, 0.36, 1)",
                 }
               : undefined
           }
@@ -865,7 +867,9 @@ export default function HomePage() {
                 opacity: drawerProgress,
                 transition: isDrawerDragging
                   ? "none"
-                  : "opacity 460ms cubic-bezier(0.32, 0.72, 0, 1)",
+                  : drawerProgress === 0
+                    ? "opacity 600ms cubic-bezier(0.32, 0.72, 0, 1)"
+                    : "opacity 480ms cubic-bezier(0.22, 1, 0.36, 1)",
               }}
               className={`absolute inset-0 z-40 bg-[#2E2620]/30 ${
                 drawerProgress > 0 || isDrawerDragging
@@ -879,7 +883,9 @@ export default function HomePage() {
                 transform: `translateX(${(drawerProgress - 1) * 100}%)`,
                 transition: isDrawerDragging
                   ? "none"
-                  : "transform 480ms cubic-bezier(0.32, 0.72, 0, 1)",
+                  : drawerProgress === 0
+                    ? "transform 640ms cubic-bezier(0.32, 0.72, 0, 1)"
+                    : "transform 520ms cubic-bezier(0.22, 1, 0.36, 1)",
                 boxShadow:
                   drawerProgress > 0.01 && drawerProgress < 0.99
                     ? "14px 0 36px rgba(46, 38, 32, 0.24), 2px 0 0 #2E2620"
