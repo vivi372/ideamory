@@ -98,7 +98,7 @@ export function useMockDrawerSwipe({
           if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
           const isOpening = startProgress === 0 && dx > 0;
           const isClosing = startProgress > 0 && dx < 0;
-          const ratio = isOpening ? (isLeftEdge ? 0.5 : 0.65) : 0.9;
+          const ratio = isOpening ? (isLeftEdge ? 0.5 : 0.7) : 0.9;
           if (Math.abs(dx) > Math.abs(dy) * ratio) {
             if (isOpening || isClosing) {
               intent = "horizontal";
@@ -124,7 +124,11 @@ export function useMockDrawerSwipe({
           lastTime = now;
           lastDx = dx;
 
-          const next = Math.max(0, Math.min(1, startProgress + dx / frameWidth));
+          // 0.92x 저항감으로 손가락에 묵직하게 딸려오는 질감 부여
+          const next = Math.max(
+            0,
+            Math.min(1, startProgress + (dx * 0.92) / frameWidth),
+          );
           updateDrawerProgress(next);
         }
       };
@@ -139,14 +143,14 @@ export function useMockDrawerSwipe({
             Math.abs(velocity) >= Math.abs(avgVelocity) ? velocity : avgVelocity;
           const snapTarget =
             startProgress === 0
-              ? effectiveVelocity > 0.15 ||
-                lastDx >= 48 ||
-                drawerProgressRef.current >= 0.18
+              ? (effectiveVelocity > 0.28 && lastDx >= 36) ||
+                lastDx >= 64 ||
+                drawerProgressRef.current >= 0.17
                 ? 1
                 : 0
-              : effectiveVelocity < -0.18 ||
-                  lastDx <= -56 ||
-                  drawerProgressRef.current < 0.72
+              : (effectiveVelocity < -0.28 && lastDx <= -36) ||
+                  lastDx <= -68 ||
+                  drawerProgressRef.current < 0.8
                 ? 0
                 : 1;
           updateDrawerProgress(snapTarget);

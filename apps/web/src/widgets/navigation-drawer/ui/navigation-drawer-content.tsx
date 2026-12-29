@@ -108,7 +108,9 @@ export function NavigationDrawerContent({
 
   const chipContainerRef = useRef<HTMLDivElement | null>(null);
   const chipRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const prevChipRectsRef = useRef<Record<string, DOMRect>>({});
+  const prevChipOffsetsRef = useRef<
+    Record<string, { left: number; top: number }>
+  >({});
 
   const activeCategories = categories.filter((c) => (c.memoCount ?? 0) > 0);
   const filtered = activeCategories.filter((c) =>
@@ -117,20 +119,20 @@ export function NavigationDrawerContent({
 
   const chipOrderKey = filtered.map((c) => c.id).join("|");
   useLayoutEffect(() => {
-    const prevRects = prevChipRectsRef.current;
-    const nextRects: Record<string, DOMRect> = {};
+    const prevOffsets = prevChipOffsetsRef.current;
+    const nextOffsets: Record<string, { left: number; top: number }> = {};
     const movedEls: HTMLElement[] = [];
 
     filtered.forEach((cat) => {
       const el = chipRefs.current[cat.id];
       if (!el) return;
-      const rect = el.getBoundingClientRect();
-      nextRects[cat.id] = rect;
+      const nextPos = { left: el.offsetLeft, top: el.offsetTop };
+      nextOffsets[cat.id] = nextPos;
 
-      const prev = prevRects[cat.id];
-      if (prev && rect.width > 0 && prev.width > 0) {
-        const dx = prev.left - rect.left;
-        const dy = prev.top - rect.top;
+      const prev = prevOffsets[cat.id];
+      if (prev && el.offsetWidth > 0) {
+        const dx = prev.left - nextPos.left;
+        const dy = prev.top - nextPos.top;
         if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
           el.style.transition = "none";
           el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
@@ -140,7 +142,7 @@ export function NavigationDrawerContent({
     });
 
     if (movedEls.length > 0) {
-      void chipContainerRef.current?.getBoundingClientRect();
+      void chipContainerRef.current?.offsetHeight;
       movedEls.forEach((el) => {
         el.style.transition = "transform 560ms cubic-bezier(0.22, 1, 0.36, 1)";
         el.style.transform = "translate3d(0, 0, 0)";
@@ -153,12 +155,13 @@ export function NavigationDrawerContent({
         });
       }, 600);
 
-      prevChipRectsRef.current = nextRects;
+      prevChipOffsetsRef.current = nextOffsets;
       return () => window.clearTimeout(timer);
     }
 
-    prevChipRectsRef.current = nextRects;
-  }, [chipOrderKey, filtered]);
+    prevChipOffsetsRef.current = nextOffsets;
+    // chipOrderKey가 바뀔 때만(병합/추가/삭제 시) FLIP 실행 — 드로어 슬라이드/카테고리 선택 리렌더 시 재실행 방지
+  }, [chipOrderKey]);
 
   const authLabel = isGuest
     ? "게스트"
